@@ -154,11 +154,13 @@ function slotOrder(slot: TripSlot): number {
 }
 
 function conflict(date: string, slot: TripSlot): FriendlyError {
-  return new FriendlyError(`A ${slot === 'MORNING' ? 'morning' : 'evening'} trip already exists on ${date}`);
+  return new FriendlyError(`${slot === 'MORNING' ? 'A morning' : 'An evening'} trip already exists on ${date}`);
 }
 
 /** Validates and tidies a request the same way the Java backend does. */
-function toBody(req: TripRequest): { date: string; slot: TripSlot; riders: RiderRef[] } {
+type Body = { date: string; slot: TripSlot; riders: RiderRef[]; quickRide: number };
+
+function toBody(req: TripRequest): Body {
   if (!DATE_RE.test(req.date)) throw new FriendlyError('Pick a valid date');
   if (req.slot !== 'MORNING' && req.slot !== 'EVENING') throw new FriendlyError('Pick Morning or Evening');
   const unique = new Map<string, RiderRef>();
@@ -170,13 +172,15 @@ function toBody(req: TripRequest): { date: string; slot: TripSlot; riders: Rider
     const prev = unique.get(name.toLowerCase());
     unique.set(name.toLowerCase(), { name: prev?.name ?? name, phone: phone ?? prev?.phone ?? null });
   }
-  if (!unique.size) throw new FriendlyError('Add at least one person');
-  return { date: req.date, slot: req.slot, riders: [...unique.values()] };
+  const quickRide = Math.trunc(Number(req.quickRide ?? 0));
+  if (!(quickRide >= 0 && quickRide <= 20)) throw new FriendlyError('Quick Ride riders must be between 0 and 20');
+  if (!unique.size && !quickRide) throw new FriendlyError('Add at least one person');
+  return { date: req.date, slot: req.slot, riders: [...unique.values()], quickRide };
 }
 
 /** What a trip document holds: riders as plain names (phones are kept in the directory). */
-function stored(body: { date: string; slot: TripSlot; riders: RiderRef[] }) {
-  return { date: body.date, slot: body.slot, riders: body.riders.map((r) => r.name) };
+function stored(body: Body) {
+  return { date: body.date, slot: body.slot, riders: body.riders.map((r) => r.name), quickRide: body.quickRide };
 }
 
 function toTrip(snap: DocSnap, dir: Directory = {}): Trip | null {
@@ -187,7 +191,8 @@ function toTrip(snap: DocSnap, dir: Directory = {}): Trip | null {
   if (!DATE_RE.test(date) || (slot !== 'MORNING' && slot !== 'EVENING')) return null;
   const names = Array.isArray(d['riders']) ? d['riders'].map((r) => String(r)) : [];
   const riders = names.map((name) => ({ name, phone: dir[name.toLowerCase()]?.phone ?? null }));
-  return { id: snap.id, date, slot, riders };
+  const quickRide = Number.isInteger(d['quickRide']) ? Math.max(0, d['quickRide'] as number) : 0;
+  return { id: snap.id, date, slot, riders, quickRide };
 }
 
 function timed<T>(p: Promise<T>, ms = TIMEOUT_MS): Promise<T> {

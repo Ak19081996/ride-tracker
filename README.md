@@ -14,6 +14,7 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 
 - **Login page** with **Create an account**: mobile number, username, password and confirm password. There's no minimum length; the limits are 255 characters for the username and 1000 for the password, which only protect the server. Usernames are not case-sensitive; passwords are.
 - **Each account sees only its own trips and riders.**
+- **Quick Ride or WhatsApp**: a new trip starts as one Quick Ride rider, so most trips are just Save. Quick Ride riders pay in the Quick Ride app, so only a count is kept (no name or phone). Riders who joined on WhatsApp are added by name, with an optional phone, so you remember to collect from them.
 - The `APP_USERNAME` / `APP_PASSWORD` account is created on startup if it's missing, and its password is updated if you change `APP_PASSWORD`.
 - **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
@@ -112,7 +113,7 @@ All endpoints except login and register need `Authorization: Bearer <token>`.
 | POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt, username }` |
 | POST | `/api/auth/register` | `{ "mobile", "username", "password", "confirmPassword" }` → `201` with `{ token, expiresAt, username }`; `409` if the username is taken |
 | GET | `/api/trips?from=2026-12-01&to=2026-12-31` | List trips in a date range |
-| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }` (plain names like `"riders": ["Arun"]` also work) |
+| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "quickRide": 1, "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }`. `quickRide` (0–20) counts Quick Ride riders; `riders` are the WhatsApp riders. A trip needs at least one of either. Plain names like `"riders": ["Arun"]` also work |
 | PUT | `/api/trips/{id}` | same as POST |
 | DELETE | `/api/trips/{id}` | |
 | GET | `/api/riders` | Everyone who has ridden, with saved phone numbers (for suggestions) |

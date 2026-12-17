@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { prettyDate } from '../core/dates';
-import { Rider, RiderRef, Trip, TripSlot } from '../core/models';
+import { Rider, RiderRef, Trip, TripSlot, tripPeople } from '../core/models';
 import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 
@@ -29,7 +29,16 @@ export class TripDialog implements OnInit {
 
   protected readonly date = signal('');
   protected readonly slot = signal<TripSlot>('MORNING');
-  /** People on this trip, each with an optional phone. */
+  /** Which way of joining the form is showing. Quick Ride is the default. */
+  protected readonly joinVia = signal<'QUICK_RIDE' | 'WHATSAPP'>('QUICK_RIDE');
+  /** How many joined through the Quick Ride app (paid there, so no names). */
+  protected readonly quickRide = signal(0);
+  /** True while the Quick Ride count is still the automatic 1 of a new trip. */
+  private quickRideIsDefault = false;
+  /** What the form held before it switched to an existing trip, to restore if the user picks another slot. */
+  private beforeAutoLoad: { riders: RiderRef[]; quickRide: number; quickRideIsDefault: boolean } | null = null;
+  protected readonly maxQuickRide = 20;
+  /** People who joined on WhatsApp, each with an optional phone. */
   protected readonly riders = signal<RiderRef[]>([]);
   protected readonly typed = signal('');
   protected readonly typedPhone = signal('');
@@ -42,6 +51,12 @@ export class TripDialog implements OnInit {
   protected readonly busy = signal(false);
   protected readonly confirmDelete = signal(false);
   private readonly knownRiders = signal<Rider[]>([]);
+
+  /** Everyone on the trip so far, e.g. "Arun, Priya, Quick Ride ×2". */
+  protected readonly whoSummary = computed(() =>
+    tripPeople({ riders: this.riders(), quickRide: this.quickRide() }).join(', '),
+  );
+  protected readonly tripPeople = tripPeople;
 
   protected readonly prettyDate = computed(() => (this.date() ? prettyDate(this.date()) : ''));
 
@@ -67,7 +82,12 @@ export class TripDialog implements OnInit {
     if (d.trip) {
       this.editing.set(d.trip);
       this.riders.set(d.trip.riders.map((r) => ({ ...r })));
+      this.quickRide.set(d.trip.quickRide ?? 0);
+      if (d.trip.riders.length && !d.trip.quickRide) this.joinVia.set('WHATSAPP');
     } else {
+      // A new trip starts as one Quick Ride rider, so most trips are a single tap on Save.
+      this.quickRide.set(1);
+      this.quickRideIsDefault = true;
       this.checkExisting();
     }
     this.api.riders().subscribe({
@@ -85,6 +105,20 @@ export class TripDialog implements OnInit {
   protected setSlot(slot: TripSlot): void {
     this.slot.set(slot);
     this.checkExisting();
+  }
+
+  protected setJoinVia(via: 'QUICK_RIDE' | 'WHATSAPP'): void {
+    // Switching to WhatsApp on a new trip drops the automatic Quick Ride rider.
+    if (via === 'WHATSAPP' && this.quickRideIsDefault) this.quickRide.set(0);
+    this.quickRideIsDefault = false;
+    this.joinVia.set(via);
+    this.error.set('');
+  }
+
+  protected changeQuickRide(delta: number): void {
+    this.quickRideIsDefault = false;
+    this.quickRide.update((n) => Math.min(this.maxQuickRide, Math.max(0, n + delta)));
+    this.error.set('');
   }
 
   /** Adds the typed name (and phone, if any) as a chip. Returns false if the phone is invalid. */
@@ -159,12 +193,12 @@ export class TripDialog implements OnInit {
 
   protected save(): void {
     if (this.typed().trim() && !this.addTyped()) return; // name typed but not yet added
-    if (!this.riders().length) {
-      this.error.set('Add at least one person who joined.');
+    if (!this.riders().length && !this.quickRide()) {
+      this.error.set('Add at least one person who joined: a Quick Ride rider or a WhatsApp name.');
       return;
     }
     if (this.clash()) return;
-    const req = { date: this.date(), slot: this.slot(), riders: this.riders() };
+    const req = { date: this.date(), slot: this.slot(), riders: this.riders(), quickRide: this.quickRide() };
     const editing = this.editing();
     const call = editing ? this.api.update(editing.id, req) : this.api.create(req);
     this.busy.set(true);
@@ -214,6 +248,11 @@ export class TripDialog implements OnInit {
         if (date !== this.date() || slot !== this.slot()) return; // user changed it meanwhile
         const match = list.find((t) => t.slot === slot);
         const editing = this.editing();
+        if (!match && this.beforeAutoLoad) {
+          // We had switched to another saved trip; this date + slot is free, so go back to a new trip.
+          this.restoreBeforeAutoLoad();
+          return;
+        }
         if (!match || match.id === editing?.id) return;
         if (editing && editing.id !== this.data().trip?.id) {
           // we had auto-switched to another trip earlier; switch again
@@ -228,12 +267,32 @@ export class TripDialog implements OnInit {
     });
   }
 
+  private restoreBeforeAutoLoad(): void {
+    const before = this.beforeAutoLoad!;
+    this.beforeAutoLoad = null;
+    // Keep names added since the switch; drop the ones that came from the saved trip.
+    const loaded = new Set((this.editing()?.riders ?? []).map((r) => r.name.toLowerCase()));
+    const kept = new Set(before.riders.map((r) => r.name.toLowerCase()));
+    const added = this.riders().filter((r) => !loaded.has(r.name.toLowerCase()) && !kept.has(r.name.toLowerCase()));
+    this.editing.set(this.data().trip ?? null);
+    this.riders.set([...before.riders, ...added]);
+    this.quickRide.set(before.quickRide);
+    this.quickRideIsDefault = before.quickRideIsDefault;
+    this.notice.set('');
+  }
+
   private loadExisting(trip: Trip): void {
+    if (this.beforeAutoLoad) this.restoreBeforeAutoLoad();
+    this.beforeAutoLoad = { riders: this.riders(), quickRide: this.quickRide(), quickRideIsDefault: this.quickRideIsDefault };
     const typedRiders = this.riders();
     this.editing.set(trip);
     this.riders.set(trip.riders.map((r) => ({ ...r })));
+    // Keep the saved Quick Ride count, unless more were already entered here.
+    this.quickRide.set(this.quickRideIsDefault ? trip.quickRide : Math.max(trip.quickRide, this.quickRide()));
+    this.quickRideIsDefault = false;
+    if (trip.riders.length && !trip.quickRide && !this.quickRide()) this.joinVia.set('WHATSAPP');
     typedRiders.forEach((r) => this.addRider(r.name, r.phone ?? null));
-    const label = trip.slot === 'MORNING' ? 'morning' : 'evening';
-    this.notice.set(`A ${label} trip is already saved for this day. You're editing it.`);
+    const label = trip.slot === 'MORNING' ? 'A morning' : 'An evening';
+    this.notice.set(`${label} trip is already saved for this day. You're editing it.`);
   }
 }

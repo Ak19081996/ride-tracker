@@ -16,6 +16,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,6 +46,11 @@ public class Trip {
     @OrderColumn(name = "position")
     private List<Rider> riders = new ArrayList<>();
 
+    /** How many people joined through the Quick Ride app. They pay in the app, so no name is kept. */
+    @ColumnDefault("0")
+    @Column(name = "quick_ride", nullable = false)
+    private int quickRide;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -66,5 +72,7 @@ public class Trip {
     public TripSlot getSlot() { return slot; }
     public void setSlot(TripSlot slot) { this.slot = slot; }
     public List<Rider> getRiders() { return riders; }
+    public int getQuickRide() { return quickRide; }
+    public void setQuickRide(int quickRide) { this.quickRide = quickRide; }
     public Instant getCreatedAt() { return createdAt; }
 }

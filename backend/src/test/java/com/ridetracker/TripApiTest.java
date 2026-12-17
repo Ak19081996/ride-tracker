@@ -104,6 +104,44 @@ class TripApiTest {
     }
 
     @Test
+    void quickRideRidersNeedNoNames() throws Exception {
+        // Only Quick Ride riders: no names or phones needed
+        String created = mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-18\",\"slot\":\"MORNING\",\"quickRide\":2}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quickRide").value(2))
+                .andExpect(jsonPath("$.riders", hasSize(0)))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+
+        // Mixed: one Quick Ride rider plus a WhatsApp rider
+        mvc.perform(put("/api/trips/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-18\",\"slot\":\"MORNING\",\"quickRide\":1,\"riders\":[{\"name\":\"Arun\",\"phone\":\"9847012345\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quickRide").value(1))
+                .andExpect(jsonPath("$.riders[0].name").value("Arun"));
+
+        // Older clients that don't send quickRide get 0
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-18\",\"slot\":\"EVENING\",\"riders\":[\"Priya\"]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quickRide").value(0));
+
+        // Nobody at all, or a silly count, is rejected
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-19\",\"slot\":\"MORNING\",\"quickRide\":0,\"riders\":[]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-19\",\"slot\":\"MORNING\",\"quickRide\":-1,\"riders\":[\"Arun\"]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void phoneNumbersAreSavedPerPerson() throws Exception {
         // new style: objects with an optional phone
         mvc.perform(post("/api/trips").header("Authorization", token)

@@ -13,6 +13,9 @@
     <div class="stats">
       <span><strong>{{ summary().trips }}</strong> trips</span>
       <span><strong>{{ summary().people }}</strong> people</span>
+      @if (summary().quickRide) {
+        <span><strong>{{ summary().quickRide }}</strong> Quick Ride</span>
+      }
       @if (loading()) {
         <span class="muted">Loading…</span>
       }

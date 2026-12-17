@@ -37,71 +37,117 @@
     }
     @if (clash()) {
       <p class="warn">
-        There's already a {{ slot() === 'MORNING' ? 'morning' : 'evening' }} trip on this day
-        ({{ clash()!.riders.join(', ') }}). Pick another date or trip.
+        There's already {{ slot() === 'MORNING' ? 'a morning' : 'an evening' }} trip on this day
+        ({{ tripPeople(clash()!).join(', ') }}). Pick another date or trip.
       </p>
     }
 
-    <label for="name-input">Who joined?</label>
-    <div class="chip-box" (click)="nameInput.focus()">
-      @for (r of riders(); track r.name) {
-        <span class="chip">
-          <button type="button" class="chip-body" [attr.aria-label]="'Edit ' + r.name" (click)="editRider(r); $event.stopPropagation()">
-            <span class="chip-name">{{ r.name }}</span>
-            @if (r.phone) {
-              <span class="chip-phone">{{ formatPhone(r.phone) }}</span>
-            }
-          </button>
-          <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + r.name" (click)="removeRider(r); $event.stopPropagation()">
-            ✕
-          </button>
-        </span>
-      }
-      <input
-        #nameInput
-        id="name-input"
-        class="chip-input"
-        placeholder="Type a name"
-        autocomplete="off"
-        autocapitalize="words"
-        enterkeyhint="next"
-        [value]="typed()"
-        (input)="typed.set($any($event.target).value)"
-        (keydown)="onKeydown($event)"
-      />
+    <span class="label">How did they join?</span>
+    <div class="segmented" role="radiogroup" aria-label="How did they join?">
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="joinVia() === 'QUICK_RIDE'"
+        [class.active]="joinVia() === 'QUICK_RIDE'"
+        (click)="setJoinVia('QUICK_RIDE')"
+      >
+        🚗 Quick Ride
+        @if (quickRide()) {
+          <span class="count">{{ quickRide() }}</span>
+        }
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="joinVia() === 'WHATSAPP'"
+        [class.active]="joinVia() === 'WHATSAPP'"
+        (click)="setJoinVia('WHATSAPP')"
+      >
+        💬 WhatsApp
+        @if (riders().length) {
+          <span class="count">{{ riders().length }}</span>
+        }
+      </button>
     </div>
 
-    <div class="phone-row">
-      <input
-        id="phone-input"
-        type="tel"
-        inputmode="tel"
-        autocomplete="off"
-        enterkeyhint="done"
-        aria-label="Phone number (optional)"
-        [placeholder]="savedPhoneHint() ? 'Saved: ' + savedPhoneHint() : 'Phone (optional)'"
-        [value]="typedPhone()"
-        (input)="typedPhone.set($any($event.target).value)"
-        (keydown)="onPhoneKeydown($event)"
-      />
-      <button type="button" class="add-person" [disabled]="!typed().trim()" (click)="addTyped()">Add</button>
-    </div>
-    <div class="muted small">Tap a name to change it or its phone number.</div>
-
-    @if (suggestions().length) {
-      <div class="suggest">
-        <span class="muted small">{{ typed().trim() ? 'Matches' : 'Past riders' }}</span>
-        <div class="suggest-list">
-          @for (s of suggestions(); track s.name) {
-            <button type="button" class="suggest-item" (click)="pick(s)">
-              + {{ s.name }}
-              @if (s.phone) {
-                <span class="suggest-phone">{{ formatPhone(s.phone) }}</span>
-              }
-            </button>
-          }
+    @if (joinVia() === 'QUICK_RIDE') {
+      <div class="qr-panel">
+        <div class="stepper">
+          <button type="button" aria-label="One less Quick Ride rider" [disabled]="quickRide() === 0" (click)="changeQuickRide(-1)">−</button>
+          <span class="qr-count" aria-live="polite">{{ quickRide() }}</span>
+          <button type="button" aria-label="One more Quick Ride rider" [disabled]="quickRide() >= maxQuickRide" (click)="changeQuickRide(1)">+</button>
+        </div>
+        <div class="qr-text">
+          <strong>Quick Ride {{ quickRide() === 1 ? 'rider' : 'riders' }}</strong>
+          <span class="muted small">Paid in the Quick Ride app. No name or phone needed.</span>
         </div>
       </div>
+    } @else {
+      <label for="name-input">Who joined on WhatsApp?</label>
+      <div class="chip-box" (click)="nameInput.focus()">
+        @for (r of riders(); track r.name) {
+          <span class="chip">
+            <button type="button" class="chip-body" [attr.aria-label]="'Edit ' + r.name" (click)="editRider(r); $event.stopPropagation()">
+              <span class="chip-name">{{ r.name }}</span>
+              @if (r.phone) {
+                <span class="chip-phone">{{ formatPhone(r.phone) }}</span>
+              }
+            </button>
+            <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + r.name" (click)="removeRider(r); $event.stopPropagation()">
+              ✕
+            </button>
+          </span>
+        }
+        <input
+          #nameInput
+          id="name-input"
+          class="chip-input"
+          placeholder="Type a name"
+          autocomplete="off"
+          autocapitalize="words"
+          enterkeyhint="next"
+          [value]="typed()"
+          (input)="typed.set($any($event.target).value)"
+          (keydown)="onKeydown($event)"
+        />
+      </div>
+
+      <div class="phone-row">
+        <input
+          id="phone-input"
+          type="tel"
+          inputmode="tel"
+          autocomplete="off"
+          enterkeyhint="done"
+          aria-label="Phone number (optional)"
+          [placeholder]="savedPhoneHint() ? 'Saved: ' + savedPhoneHint() : 'Phone (optional)'"
+          [value]="typedPhone()"
+          (input)="typedPhone.set($any($event.target).value)"
+          (keydown)="onPhoneKeydown($event)"
+        />
+        <button type="button" class="add-person" [disabled]="!typed().trim()" (click)="addTyped()">Add</button>
+      </div>
+      <div class="muted small">Remember to collect from these riders. Tap a name to change it or its phone number.</div>
+
+      @if (suggestions().length) {
+        <div class="suggest">
+          <span class="muted small">{{ typed().trim() ? 'Matches' : 'Past riders' }}</span>
+          <div class="suggest-list">
+            @for (s of suggestions(); track s.name) {
+              <button type="button" class="suggest-item" (click)="pick(s)">
+                + {{ s.name }}
+                @if (s.phone) {
+                  <span class="suggest-phone">{{ formatPhone(s.phone) }}</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (whoSummary()) {
+      <p class="who-summary"><span class="muted">On this trip:</span> {{ whoSummary() }}</p>
     }
 
     @if (error()) {

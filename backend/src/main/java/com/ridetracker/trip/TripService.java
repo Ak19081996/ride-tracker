@@ -49,7 +49,8 @@ public class TripService {
             throw duplicate(req);
         });
         Trip trip = new Trip(owner, req.date(), req.slot());
-        trip.getRiders().addAll(resolveRiders(owner, req.riders()));
+        trip.getRiders().addAll(resolveRiders(owner, req));
+        trip.setQuickRide(req.quickRideOrZero());
         return TripResponse.of(trips.save(trip));
     }
 
@@ -63,7 +64,8 @@ public class TripService {
         trip.setDate(req.date());
         trip.setSlot(req.slot());
         trip.getRiders().clear();
-        trip.getRiders().addAll(resolveRiders(owner, req.riders()));
+        trip.getRiders().addAll(resolveRiders(owner, req));
+        trip.setQuickRide(req.quickRideOrZero());
         return TripResponse.of(trip);
     }
 
@@ -86,16 +88,17 @@ public class TripService {
     private ResponseStatusException duplicate(TripRequest req) {
         String slot = req.slot() == TripSlot.MORNING ? "morning" : "evening";
         return new ResponseStatusException(HttpStatus.CONFLICT,
-                "A " + slot + " trip already exists on " + req.date());
+                (req.slot() == TripSlot.MORNING ? "A " : "An ") + slot + " trip already exists on " + req.date());
     }
 
     /**
      * Turns the people on a trip into Rider rows: reuses existing people (matched by name,
      * ignoring case), drops duplicates, and saves a phone number when one is given.
+     * A trip needs at least one person: a named rider or a Quick Ride rider.
      */
-    private List<Rider> resolveRiders(AppUser owner, List<RiderInput> inputs) {
+    private List<Rider> resolveRiders(AppUser owner, TripRequest req) {
         Map<String, RiderInput> unique = new LinkedHashMap<>();
-        for (RiderInput in : inputs) {
+        for (RiderInput in : req.ridersOrEmpty()) {
             if (in == null || in.name() == null) continue;
             String clean = in.name().trim().replaceAll("\\s+", " ");
             if (clean.isEmpty()) continue;
@@ -103,7 +106,7 @@ public class TripService {
             unique.merge(Rider.keyOf(clean), new RiderInput(clean, phone),
                     (first, dup) -> first.phone() != null ? first : new RiderInput(first.name(), dup.phone()));
         }
-        if (unique.isEmpty()) {
+        if (unique.isEmpty() && req.quickRideOrZero() == 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add at least one person");
         }
         return unique.entrySet().stream().map(e -> {

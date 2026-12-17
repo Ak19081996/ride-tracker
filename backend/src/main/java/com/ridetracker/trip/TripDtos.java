@@ -3,7 +3,8 @@ package com.ridetracker.trip;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.ridetracker.rider.Rider;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -34,8 +35,14 @@ public final class TripDtos {
     public record TripRequest(
             @NotNull LocalDate date,
             @NotNull TripSlot slot,
-            @NotEmpty(message = "add at least one person")
-            List<@Valid @NotNull RiderInput> riders) {}
+            /** People who joined through WhatsApp or directly: named, phone optional. */
+            List<@Valid @NotNull RiderInput> riders,
+            /** How many joined through the Quick Ride app (already paid there). */
+            @Min(0) @Max(20) Integer quickRide) {
+
+        public List<RiderInput> ridersOrEmpty() { return riders == null ? List.of() : riders; }
+        public int quickRideOrZero() { return quickRide == null ? 0 : quickRide; }
+    }
 
     public record RiderView(String name, String phone) {
         static RiderView of(Rider r) {
@@ -43,10 +50,10 @@ public final class TripDtos {
         }
     }
 
-    public record TripResponse(Long id, LocalDate date, TripSlot slot, List<RiderView> riders) {
+    public record TripResponse(Long id, LocalDate date, TripSlot slot, List<RiderView> riders, int quickRide) {
         static TripResponse of(Trip t) {
             return new TripResponse(t.getId(), t.getDate(), t.getSlot(),
-                    t.getRiders().stream().map(RiderView::of).toList());
+                    t.getRiders().stream().map(RiderView::of).toList(), t.getQuickRide());
         }
     }
 }
