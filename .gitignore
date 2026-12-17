@@ -13,3 +13,6 @@ frontend/.angular/
 *.iml
 .DS_Store
 .env
+
+# Packaged copies of the source
+*.zip
