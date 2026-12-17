@@ -1,0 +1,15 @@
+# Backend
+backend/target/
+backend/data/
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Editors / OS
+.idea/
+*.iml
+.DS_Store
+.env

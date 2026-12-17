@@ -1,0 +1,15 @@
+# Optional: a local PostgreSQL database.
+# Start it with `docker compose up -d`, then run the backend with SPRING_PROFILES_ACTIVE=postgres.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ridetracker
+      POSTGRES_USER: ridetracker
+      POSTGRES_PASSWORD: ridetracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - ridetracker-db:/var/lib/postgresql/data
+volumes:
+  ridetracker-db:

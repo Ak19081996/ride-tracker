@@ -1,0 +1,56 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 700;
+  font-size: 18px;
+}
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px 12px calc(env(safe-area-inset-bottom) + 32px);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.stats {
+  display: flex;
+  gap: 14px;
+  color: var(--text);
+  font-size: 14px;
+}
+.add {
+  width: auto;
+  padding: 12px 18px;
+}
+.calendar-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  margin-top: 12px;
+}
+.muted {
+  color: var(--muted);
+}

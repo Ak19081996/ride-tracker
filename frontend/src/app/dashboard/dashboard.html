@@ -1,0 +1,33 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+</header>
+
+<main class="page">
+  <section class="actions">
+    <div class="stats">
+      <span><strong>{{ summary().trips }}</strong> trips</span>
+      <span><strong>{{ summary().people }}</strong> people</span>
+      @if (loading()) {
+        <span class="muted">Loading…</span>
+      }
+    </div>
+    <button class="btn primary add" type="button" (click)="addTrip()">+ Add Trip</button>
+  </section>
+
+  @if (error()) {
+    <p class="error" role="alert">
+      {{ error() }} <button class="link" type="button" (click)="reload()">Try again</button>
+    </p>
+  }
+
+  <section class="calendar-card">
+    <full-calendar [options]="options()" />
+  </section>
+
+  <p class="hint">Tap a day in Month view to open it. Tap a trip to edit or delete it.</p>
+</main>
+
+@if (dialog(); as data) {
+  <app-trip-dialog [data]="data" (closed)="dialog.set(null)" (saved)="onSaved()" />
+}

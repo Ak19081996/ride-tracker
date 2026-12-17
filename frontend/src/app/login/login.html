@@ -1,0 +1,35 @@
+<main class="login">
+  <form class="card" (submit)="submit($event)" novalidate>
+    <div class="logo" aria-hidden="true">🚗</div>
+    <h1>Ride Tracker</h1>
+    <p class="sub">Log who rode with you, every day.</p>
+
+    <label for="username">Username</label>
+    <input
+      id="username"
+      name="username"
+      autocomplete="username"
+      autocapitalize="none"
+      [value]="username()"
+      (input)="username.set($any($event.target).value)"
+    />
+
+    <label for="password">Password</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      autocomplete="current-password"
+      [value]="password()"
+      (input)="password.set($any($event.target).value)"
+    />
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <button class="btn primary" type="submit" [disabled]="loading()">
+      {{ loading() ? 'Logging in…' : 'Log in' }}
+    </button>
+  </form>
+</main>

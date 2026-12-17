@@ -1,0 +1,35 @@
+server:
+  port: ${PORT:8080}
+
+app:
+  # Change these! Set APP_USERNAME / APP_PASSWORD / APP_JWT_SECRET as environment variables in production.
+  username: ${APP_USERNAME:admin}
+  password: ${APP_PASSWORD:changeme}
+  jwt-secret: ${APP_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+  token-days: ${APP_TOKEN_DAYS:30}
+  allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:4200}
+
+spring:
+  # Default: a local H2 database file in ./data (no install needed).
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:file:./data/ridetracker;AUTO_SERVER=TRUE}
+    username: ${DATABASE_USERNAME:sa}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      enabled: false
+
+---
+# Run with SPRING_PROFILES_ACTIVE=postgres to use PostgreSQL.
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ridetracker}
+    username: ${DATABASE_USERNAME:ridetracker}
+    password: ${DATABASE_PASSWORD:ridetracker}

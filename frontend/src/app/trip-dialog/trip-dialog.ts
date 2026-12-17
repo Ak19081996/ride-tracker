@@ -1,0 +1,195 @@
+import { Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { prettyDate } from '../core/dates';
+import { Trip, TripSlot } from '../core/models';
+import { TripService, errorMessage } from '../core/trip.service';
+
+export interface TripDialogData {
+  date: string;
+  slot: TripSlot;
+  /** Set when editing an existing trip. */
+  trip?: Trip;
+}
+
+@Component({
+  selector: 'app-trip-dialog',
+  templateUrl: './trip-dialog.html',
+  styleUrl: './trip-dialog.css',
+  host: { '(document:keydown.escape)': 'close()' },
+})
+export class TripDialog implements OnInit {
+  private readonly api = inject(TripService);
+
+  readonly data = input.required<TripDialogData>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+
+  protected readonly date = signal('');
+  protected readonly slot = signal<TripSlot>('MORNING');
+  protected readonly names = signal<string[]>([]);
+  protected readonly typed = signal('');
+  /** The trip being edited (null = new trip). */
+  protected readonly editing = signal<Trip | null>(null);
+  /** Another trip already on the chosen date + slot (only when editing would clash). */
+  protected readonly clash = signal<Trip | null>(null);
+  protected readonly notice = signal('');
+  protected readonly error = signal('');
+  protected readonly busy = signal(false);
+  protected readonly confirmDelete = signal(false);
+  private readonly knownRiders = signal<string[]>([]);
+
+  protected readonly prettyDate = computed(() => (this.date() ? prettyDate(this.date()) : ''));
+
+  protected readonly suggestions = computed(() => {
+    const q = this.typed().trim().toLowerCase();
+    const chosen = new Set(this.names().map((n) => n.toLowerCase()));
+    return this.knownRiders()
+      .filter((n) => !chosen.has(n.toLowerCase()))
+      .filter((n) => !q || n.toLowerCase().includes(q))
+      .slice(0, q ? 6 : 8);
+  });
+
+  ngOnInit(): void {
+    const d = this.data();
+    this.date.set(d.date);
+    this.slot.set(d.slot);
+    if (d.trip) {
+      this.editing.set(d.trip);
+      this.names.set([...d.trip.riders]);
+    } else {
+      this.checkExisting();
+    }
+    this.api.riders().subscribe({
+      next: (list) => this.knownRiders.set(list.map((r) => r.name)),
+      error: () => {},
+    });
+  }
+
+  protected setDate(value: string): void {
+    if (!value) return;
+    this.date.set(value);
+    this.checkExisting();
+  }
+
+  protected setSlot(slot: TripSlot): void {
+    this.slot.set(slot);
+    this.checkExisting();
+  }
+
+  /** Adds the typed name as a chip. */
+  protected addTyped(): void {
+    const parts = this.typed().split(',');
+    parts.forEach((p) => this.addName(p));
+    this.typed.set('');
+  }
+
+  protected addName(raw: string): void {
+    const name = raw.trim().replace(/\s+/g, ' ');
+    if (!name) return;
+    if (this.names().some((n) => n.toLowerCase() === name.toLowerCase())) return;
+    // Use the saved spelling if this person has ridden before.
+    const known = this.knownRiders().find((n) => n.toLowerCase() === name.toLowerCase());
+    this.names.update((list) => [...list, known ?? name]);
+    this.error.set('');
+  }
+
+  protected pick(name: string): void {
+    this.addName(name);
+    this.typed.set('');
+    this.nameInput()?.nativeElement.focus();
+  }
+
+  protected removeName(name: string): void {
+    this.names.update((list) => list.filter((n) => n !== name));
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      this.addTyped();
+    } else if (event.key === 'Backspace' && !this.typed() && this.names().length) {
+      this.names.update((list) => list.slice(0, -1));
+    }
+  }
+
+  protected save(): void {
+    if (this.typed().trim()) this.addTyped(); // name typed but not yet added
+    if (!this.names().length) {
+      this.error.set('Add at least one person who joined.');
+      return;
+    }
+    if (this.clash()) return;
+    const req = { date: this.date(), slot: this.slot(), riders: this.names() };
+    const editing = this.editing();
+    const call = editing ? this.api.update(editing.id, req) : this.api.create(req);
+    this.busy.set(true);
+    this.error.set('');
+    call.subscribe({
+      next: () => this.saved.emit(),
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(err));
+      },
+    });
+  }
+
+  protected remove(): void {
+    const trip = this.editing();
+    if (!trip) return;
+    if (!this.confirmDelete()) {
+      this.confirmDelete.set(true);
+      return;
+    }
+    this.busy.set(true);
+    this.api.delete(trip.id).subscribe({
+      next: () => this.saved.emit(),
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(err));
+      },
+    });
+  }
+
+  close(): void {
+    this.closed.emit();
+  }
+
+  /**
+   * If a trip already exists for the chosen date + slot:
+   * - while adding, switch to editing that trip (so you never get two Morning trips on one day);
+   * - while editing a different trip, warn instead of saving.
+   */
+  private checkExisting(): void {
+    const date = this.date();
+    const slot = this.slot();
+    this.clash.set(null);
+    this.notice.set('');
+    this.api.list(date, date).subscribe({
+      next: (list) => {
+        if (date !== this.date() || slot !== this.slot()) return; // user changed it meanwhile
+        const match = list.find((t) => t.slot === slot);
+        const editing = this.editing();
+        if (!match || match.id === editing?.id) return;
+        if (editing && editing.id !== this.data().trip?.id) {
+          // we had auto-switched to another trip earlier; switch again
+          this.loadExisting(match);
+        } else if (editing) {
+          this.clash.set(match);
+        } else {
+          this.loadExisting(match);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private loadExisting(trip: Trip): void {
+    const typedNames = this.names();
+    this.editing.set(trip);
+    this.names.set([...trip.riders]);
+    typedNames.forEach((n) => this.addName(n));
+    const label = trip.slot === 'MORNING' ? 'morning' : 'evening';
+    this.notice.set(`A ${label} trip is already saved for this day. You're editing it.`);
+  }
+}
