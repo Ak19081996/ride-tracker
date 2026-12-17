@@ -54,3 +54,17 @@
 .muted {
   color: var(--muted);
 }
+.who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.user {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

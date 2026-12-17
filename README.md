@@ -12,7 +12,9 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 
 ## Features (v1)
 
-- **Login page**: a single username and password, set in config. There's no sign-up.
+- **Login page** with **Create an account**: mobile number, username, password and confirm password. There's no minimum length; the limits are 255 characters for the username and 1000 for the password, which only protect the server. Usernames are not case-sensitive; passwords are.
+- **Each account sees only its own trips and riders.**
+- The `APP_USERNAME` / `APP_PASSWORD` account is created on startup if it's missing, and its password is updated if you change `APP_PASSWORD`.
 - **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
   - Each name becomes a tag with an ✕ to remove it.
@@ -84,8 +86,8 @@ Open the Render URL in **Safari** → tap **Share** → **Add to Home Screen**.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `APP_USERNAME` | `admin` | Login username |
-| `APP_PASSWORD` | `changeme` | Login password: **change it** |
+| `APP_USERNAME` | `admin` | Username of the starting account (created on startup; leave blank to skip) |
+| `APP_PASSWORD` | `changeme` | Password of the starting account: **change it** |
 | `APP_JWT_SECRET` | dev value | Secret for signing logins, at least 32 random characters: **change it in production** |
 | `APP_TOKEN_DAYS` | `30` | How many days you stay logged in |
 | `APP_ALLOWED_ORIGINS` | `http://localhost:4200` | Frontend URL(s), comma-separated |
@@ -103,11 +105,12 @@ SPRING_PROFILES_ACTIVE=postgres mvn spring-boot:run
 
 ## API
 
-All endpoints except login need `Authorization: Bearer <token>`.
+All endpoints except login and register need `Authorization: Bearer <token>`.
 
 | Method | Path | Body / params |
 |---|---|---|
-| POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt }` |
+| POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt, username }` |
+| POST | `/api/auth/register` | `{ "mobile", "username", "password", "confirmPassword" }` → `201` with `{ token, expiresAt, username }`; `409` if the username is taken |
 | GET | `/api/trips?from=2026-12-01&to=2026-12-31` | List trips in a date range |
 | POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }` (plain names like `"riders": ["Arun"]` also work) |
 | PUT | `/api/trips/{id}` | same as POST |

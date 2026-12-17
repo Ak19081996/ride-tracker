@@ -6,6 +6,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RiderRepository extends JpaRepository<Rider, Long> {
-    Optional<Rider> findByNameKey(String nameKey);
-    List<Rider> findAllByOrderByNameKeyAsc();
+    Optional<Rider> findByOwnerIdAndNameKey(Long ownerId, String nameKey);
+    List<Rider> findAllByOwnerIdOrderByNameKeyAsc(Long ownerId);
 }

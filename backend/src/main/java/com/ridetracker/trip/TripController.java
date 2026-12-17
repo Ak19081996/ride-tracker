@@ -2,7 +2,10 @@ package com.ridetracker.trip;
 
 import com.ridetracker.trip.TripDtos.TripRequest;
 import com.ridetracker.trip.TripDtos.TripResponse;
+import com.ridetracker.user.CurrentUser;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,25 +35,27 @@ public class TripController {
     /** Trips between two dates (inclusive), e.g. /api/trips?from=2026-12-01&to=2026-12-31 */
     @GetMapping
     public List<TripResponse> list(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return service.list(from, to);
+        return service.list(CurrentUser.id(jwt), from, to);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TripResponse create(@Valid @RequestBody TripRequest req) {
-        return service.create(req);
+    public TripResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TripRequest req) {
+        return service.create(CurrentUser.id(jwt), req);
     }
 
     @PutMapping("/{id}")
-    public TripResponse update(@PathVariable Long id, @Valid @RequestBody TripRequest req) {
-        return service.update(id, req);
+    public TripResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                               @Valid @RequestBody TripRequest req) {
+        return service.update(CurrentUser.id(jwt), id, req);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        service.delete(id);
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        service.delete(CurrentUser.id(jwt), id);
     }
 }

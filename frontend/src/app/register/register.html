@@ -1,0 +1,59 @@
+<main class="login">
+  <form class="card" (submit)="submit($event)" novalidate>
+    <div class="logo" aria-hidden="true">🚗</div>
+    <h1>Create account</h1>
+    <p class="sub">Your trips stay private to your account.</p>
+
+    <label for="mobile">Mobile number</label>
+    <input
+      id="mobile"
+      name="mobile"
+      type="tel"
+      inputmode="tel"
+      autocomplete="tel"
+      placeholder="e.g. 98470 12345"
+      [value]="mobile()"
+      (input)="mobile.set($any($event.target).value); error.set('')"
+    />
+
+    <label for="username">Username</label>
+    <input
+      id="username"
+      name="username"
+      autocomplete="username"
+      autocapitalize="none"
+      [value]="username()"
+      (input)="username.set($any($event.target).value); error.set('')"
+    />
+
+    <label for="password">Password</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      autocomplete="new-password"
+      [value]="password()"
+      (input)="password.set($any($event.target).value); error.set('')"
+    />
+
+    <label for="confirm">Confirm password</label>
+    <input
+      id="confirm"
+      name="confirm"
+      type="password"
+      autocomplete="new-password"
+      [value]="confirmPassword()"
+      (input)="confirmPassword.set($any($event.target).value); error.set('')"
+    />
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <button class="btn primary" type="submit" [disabled]="loading()">
+      {{ loading() ? 'Creating account…' : 'Create account' }}
+    </button>
+
+    <p class="switch">Already have an account? <a routerLink="/login">Log in</a></p>
+  </form>
+</main>

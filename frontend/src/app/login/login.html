@@ -11,7 +11,7 @@
       autocomplete="username"
       autocapitalize="none"
       [value]="username()"
-      (input)="username.set($any($event.target).value)"
+      (input)="username.set($any($event.target).value); error.set('')"
     />
 
     <label for="password">Password</label>
@@ -21,7 +21,7 @@
       type="password"
       autocomplete="current-password"
       [value]="password()"
-      (input)="password.set($any($event.target).value)"
+      (input)="password.set($any($event.target).value); error.set('')"
     />
 
     @if (error()) {
@@ -31,5 +31,7 @@
     <button class="btn primary" type="submit" [disabled]="loading()">
       {{ loading() ? 'Logging in…' : 'Log in' }}
     </button>
+
+    <p class="switch">New here? <a routerLink="/register">Create an account</a></p>
   </form>
 </main>

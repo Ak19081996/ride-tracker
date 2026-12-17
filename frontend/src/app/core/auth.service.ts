@@ -32,11 +32,19 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(`${environment.apiUrl}/api/auth/login`, { username, password })
       .pipe(
-        tap((res) => {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(res));
-          this.session.set(res);
-        }),
+        tap((res) => this.start(res)),
       );
+  }
+
+  private start(res: LoginResponse): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(res));
+    this.session.set(res);
+  }
+
+  register(form: { mobile: string; username: string; password: string; confirmPassword: string }): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(`${environment.apiUrl}/api/auth/register`, form)
+      .pipe(tap((res) => this.start(res)));
   }
 
   logout(): void {

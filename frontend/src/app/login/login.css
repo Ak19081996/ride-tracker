@@ -42,3 +42,14 @@ label {
 .btn {
   margin-top: 24px;
 }
+.switch {
+  margin: 20px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+.switch a {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
+}

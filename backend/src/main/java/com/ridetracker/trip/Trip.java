@@ -1,6 +1,8 @@
 package com.ridetracker.trip;
 
 import com.ridetracker.rider.Rider;
+import com.ridetracker.user.AppUser;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,9 +22,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One drive: a date plus morning or evening. Only one trip per date and slot. */
+/** One drive: a date plus morning or evening. Each user has at most one trip per date and slot. */
 @Entity
-@Table(name = "trip", uniqueConstraints = @UniqueConstraint(columnNames = {"trip_date", "slot"}))
+@Table(name = "ride", uniqueConstraints = @UniqueConstraint(columnNames = {"owner_id", "trip_date", "slot"}))
 public class Trip {
 
     @Id
@@ -37,18 +39,23 @@ public class Trip {
     private TripSlot slot;
 
     @ManyToMany
-    @JoinTable(name = "trip_rider",
+    @JoinTable(name = "ride_person",
             joinColumns = @JoinColumn(name = "trip_id"),
-            inverseJoinColumns = @JoinColumn(name = "rider_id"))
+            inverseJoinColumns = @JoinColumn(name = "person_id"))
     @OrderColumn(name = "position")
     private List<Rider> riders = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private AppUser owner;
+
     protected Trip() {}
 
-    public Trip(LocalDate date, TripSlot slot) {
+    public Trip(AppUser owner, LocalDate date, TripSlot slot) {
+        this.owner = owner;
         this.date = date;
         this.slot = slot;
     }

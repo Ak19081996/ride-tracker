@@ -3,6 +3,8 @@ package com.ridetracker.trip;
 import com.ridetracker.rider.Phones;
 import com.ridetracker.rider.Rider;
 import com.ridetracker.rider.RiderRepository;
+import com.ridetracker.user.AppUser;
+import com.ridetracker.user.AppUserRepository;
 import com.ridetracker.trip.TripDtos.RiderInput;
 import com.ridetracker.trip.TripDtos.TripRequest;
 import com.ridetracker.trip.TripDtos.TripResponse;
@@ -22,53 +24,63 @@ public class TripService {
 
     private final TripRepository trips;
     private final RiderRepository riders;
+    private final AppUserRepository users;
 
-    public TripService(TripRepository trips, RiderRepository riders) {
+    public TripService(TripRepository trips, RiderRepository riders, AppUserRepository users) {
         this.trips = trips;
         this.riders = riders;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
-    public List<TripResponse> list(LocalDate from, LocalDate to) {
+    public List<TripResponse> list(Long userId, LocalDate from, LocalDate to) {
         if (to.isBefore(from)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'to' is before 'from'");
         }
-        return trips.findByDateBetween(from, to).stream()
+        return trips.findByOwnerIdAndDateBetween(userId, from, to).stream()
                 .sorted(Comparator.comparing(Trip::getDate).thenComparing(Trip::getSlot))
                 .map(TripResponse::of).toList();
     }
 
     @Transactional
-    public TripResponse create(TripRequest req) {
-        trips.findByDateAndSlot(req.date(), req.slot()).ifPresent(t -> {
+    public TripResponse create(Long userId, TripRequest req) {
+        AppUser owner = owner(userId);
+        trips.findByOwnerIdAndDateAndSlot(userId, req.date(), req.slot()).ifPresent(t -> {
             throw duplicate(req);
         });
-        Trip trip = new Trip(req.date(), req.slot());
-        trip.getRiders().addAll(resolveRiders(req.riders()));
+        Trip trip = new Trip(owner, req.date(), req.slot());
+        trip.getRiders().addAll(resolveRiders(owner, req.riders()));
         return TripResponse.of(trips.save(trip));
     }
 
     @Transactional
-    public TripResponse update(Long id, TripRequest req) {
-        Trip trip = find(id);
-        trips.findByDateAndSlot(req.date(), req.slot())
+    public TripResponse update(Long userId, Long id, TripRequest req) {
+        AppUser owner = owner(userId);
+        Trip trip = find(userId, id);
+        trips.findByOwnerIdAndDateAndSlot(userId, req.date(), req.slot())
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw duplicate(req); });
         trip.setDate(req.date());
         trip.setSlot(req.slot());
         trip.getRiders().clear();
-        trip.getRiders().addAll(resolveRiders(req.riders()));
+        trip.getRiders().addAll(resolveRiders(owner, req.riders()));
         return TripResponse.of(trip);
     }
 
     @Transactional
-    public void delete(Long id) {
-        trips.delete(find(id));
+    public void delete(Long userId, Long id) {
+        trips.delete(find(userId, id));
     }
 
-    private Trip find(Long id) {
-        return trips.findById(id).orElseThrow(() ->
+    /** Another user's trip is reported as not found. */
+    private Trip find(Long userId, Long id) {
+        return trips.findByIdAndOwnerId(id, userId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
+    }
+
+    private AppUser owner(Long userId) {
+        return users.findById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in again"));
     }
 
     private ResponseStatusException duplicate(TripRequest req) {
@@ -81,7 +93,7 @@ public class TripService {
      * Turns the people on a trip into Rider rows: reuses existing people (matched by name,
      * ignoring case), drops duplicates, and saves a phone number when one is given.
      */
-    private List<Rider> resolveRiders(List<RiderInput> inputs) {
+    private List<Rider> resolveRiders(AppUser owner, List<RiderInput> inputs) {
         Map<String, RiderInput> unique = new LinkedHashMap<>();
         for (RiderInput in : inputs) {
             if (in == null || in.name() == null) continue;
@@ -96,8 +108,8 @@ public class TripService {
         }
         return unique.entrySet().stream().map(e -> {
             RiderInput in = e.getValue();
-            Rider rider = riders.findByNameKey(e.getKey())
-                    .orElseGet(() -> riders.save(new Rider(in.name())));
+            Rider rider = riders.findByOwnerIdAndNameKey(owner.getId(), e.getKey())
+                    .orElseGet(() -> riders.save(new Rider(owner, in.name())));
             if (in.phone() != null) rider.setPhone(in.phone());
             return rider;
         }).toList();

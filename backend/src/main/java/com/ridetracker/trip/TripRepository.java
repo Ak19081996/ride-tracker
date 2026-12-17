@@ -10,7 +10,9 @@ import java.util.Optional;
 public interface TripRepository extends JpaRepository<Trip, Long> {
 
     @EntityGraph(attributePaths = "riders")
-    List<Trip> findByDateBetween(LocalDate from, LocalDate to);
+    List<Trip> findByOwnerIdAndDateBetween(Long ownerId, LocalDate from, LocalDate to);
 
-    Optional<Trip> findByDateAndSlot(LocalDate date, TripSlot slot);
+    Optional<Trip> findByOwnerIdAndDateAndSlot(Long ownerId, LocalDate date, TripSlot slot);
+
+    Optional<Trip> findByIdAndOwnerId(Long id, Long ownerId);
 }

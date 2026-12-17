@@ -1,7 +1,10 @@
 <header class="topbar">
   <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
   @if (showLogout) {
-    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+    <div class="who">
+      <span class="user">{{ auth.username() }}</span>
+      <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+    </div>
   }
 </header>
 
