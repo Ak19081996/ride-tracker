@@ -1,7 +1,7 @@
 export type TripSlot = 'MORNING' | 'EVENING';
 
 export interface Trip {
-  id: number;
+  id: number | string;
   date: string; // yyyy-MM-dd
   slot: TripSlot;
   riders: string[];
@@ -14,6 +14,6 @@ export interface TripRequest {
 }
 
 export interface Rider {
-  id: number;
+  id: number | string;
   name: string;
 }

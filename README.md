@@ -44,6 +44,13 @@ npm start
 Open http://localhost:4200 and log in with the username and password you set above.
 `npm start` forwards `/api` calls to the backend (see `frontend/proxy.conf.json`).
 
+## Hosted copy on claude.ai
+
+`npm run build:claude` (in `frontend/`) builds a version of the same Angular app that runs as a
+private Claude artifact: Claude handles sign-in, and trips are saved in the artifact's own storage
+(`frontend/src/app/core/claude-db-trip.service.ts`) instead of the Java API. Only the artifact's
+owner can read or change the trips.
+
 ## Put it online (free): Neon + Render
 
 The app runs as **one service**: the Angular screens are bundled inside the Java server (see `Dockerfile`).

@@ -10,6 +10,7 @@ import {
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
 import { addDays, toIsoDate } from '../core/dates';
 import { Trip, TripSlot } from '../core/models';
@@ -31,6 +32,8 @@ const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; l
 export class DashboardPage {
   private readonly trips = inject(TripService);
   protected readonly auth = inject(AuthService);
+  /** On claude.ai, Claude handles sign-in, so there is no Log out button. */
+  protected readonly showLogout = environment.mode !== 'claude';
   private readonly calendar = viewChild(FullCalendarComponent);
 
   private range: { from: string; to: string } | null = null;

@@ -1,0 +1,165 @@
+import { Injectable } from '@angular/core';
+import { Observable, defer } from 'rxjs';
+import { Rider, Trip, TripRequest, TripSlot } from './models';
+import { FriendlyError, TripService } from './trip.service';
+
+/* Minimal typing for the claude.ai artifact runtime (only what this file uses). */
+interface DocSnap {
+  id: string;
+  exists: boolean;
+  data(): Record<string, unknown> | undefined;
+}
+interface DocRef {
+  get(): Promise<DocSnap>;
+  set(data: Record<string, unknown>): Promise<void>;
+  delete(): Promise<void>;
+}
+interface Query {
+  where(field: string, op: string, value: unknown): Query;
+  get(): Promise<{ docs: DocSnap[] }>;
+}
+interface Db {
+  doc(path: string): DocRef;
+  collection(path: string): Query;
+}
+declare global {
+  interface Window {
+    claude?: { use(name: string): Promise<unknown> };
+  }
+}
+
+const TIMEOUT_MS = 10_000;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Saves trips in the claude.ai artifact's own storage.
+ * One document per trip at trips/<date>_<slot>, so a day can only ever hold
+ * one Morning and one Evening trip.
+ */
+@Injectable()
+export class ClaudeDbTripService extends TripService {
+  private dbPromise?: Promise<Db | null>;
+
+  list(from: string, to: string): Observable<Trip[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const snap = await timed(
+        db.collection('trips').where('date', '>=', from).where('date', '<=', to).get(),
+      );
+      return snap.docs
+        .map(toTrip)
+        .filter((t): t is Trip => !!t)
+        .sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot));
+    });
+  }
+
+  create(req: TripRequest): Observable<Trip> {
+    return defer(async () => {
+      const db = await this.db();
+      const body = toBody(req);
+      const ref = db.doc(`trips/${docId(body.date, body.slot)}`);
+      if ((await timed(ref.get())).exists) throw conflict(body.date, body.slot);
+      await timed(ref.set({ ...body, createdAt: new Date().toISOString() }));
+      return { id: docId(body.date, body.slot), ...body };
+    });
+  }
+
+  update(id: Trip['id'], req: TripRequest): Observable<Trip> {
+    return defer(async () => {
+      const db = await this.db();
+      const body = toBody(req);
+      const oldRef = db.doc(`trips/${String(id)}`);
+      const old = await timed(oldRef.get());
+      const createdAt = (old.data()?.['createdAt'] as string) ?? new Date().toISOString();
+      const newId = docId(body.date, body.slot);
+      if (newId === String(id)) {
+        await timed(oldRef.set({ ...body, createdAt }));
+      } else {
+        const newRef = db.doc(`trips/${newId}`);
+        if ((await timed(newRef.get())).exists) throw conflict(body.date, body.slot);
+        await timed(newRef.set({ ...body, createdAt }));
+        await timed(oldRef.delete());
+      }
+      return { id: newId, ...body };
+    });
+  }
+
+  delete(id: Trip['id']): Observable<void> {
+    return defer(async () => {
+      const db = await this.db();
+      await timed(db.doc(`trips/${String(id)}`).delete());
+    });
+  }
+
+  /** Everyone who has ridden, taken from saved trips (for name suggestions). */
+  riders(): Observable<Rider[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const snap = await timed(db.collection('trips').get());
+      const names = new Map<string, string>();
+      for (const t of snap.docs.map(toTrip)) {
+        t?.riders.forEach((n) => names.has(n.toLowerCase()) || names.set(n.toLowerCase(), n));
+      }
+      return [...names.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([, name], i) => ({ id: i + 1, name }));
+    });
+  }
+
+  private async db(): Promise<Db> {
+    this.dbPromise ??= window.claude
+      ? (window.claude.use('db') as Promise<Db | null>)
+      : Promise.resolve(null);
+    const db = await timed(this.dbPromise, 20_000);
+    if (!db) throw new FriendlyError('Storage is not available. Make sure you are signed in to Claude.');
+    return db;
+  }
+}
+
+function docId(date: string, slot: TripSlot): string {
+  return `${date}_${slot}`;
+}
+
+function slotOrder(slot: TripSlot): number {
+  return slot === 'MORNING' ? 0 : 1;
+}
+
+function conflict(date: string, slot: TripSlot): FriendlyError {
+  return new FriendlyError(`A ${slot === 'MORNING' ? 'morning' : 'evening'} trip already exists on ${date}`);
+}
+
+/** Validates and tidies a request the same way the Java backend does. */
+function toBody(req: TripRequest): { date: string; slot: TripSlot; riders: string[] } {
+  if (!DATE_RE.test(req.date)) throw new FriendlyError('Pick a valid date');
+  if (req.slot !== 'MORNING' && req.slot !== 'EVENING') throw new FriendlyError('Pick Morning or Evening');
+  const unique = new Map<string, string>();
+  for (const raw of req.riders ?? []) {
+    const name = String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (name && !unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+  }
+  if (!unique.size) throw new FriendlyError('Add at least one person');
+  return { date: req.date, slot: req.slot, riders: [...unique.values()] };
+}
+
+function toTrip(snap: DocSnap): Trip | null {
+  const d = snap.data();
+  if (!snap.exists || !d) return null;
+  const date = String(d['date'] ?? '');
+  const slot = d['slot'];
+  if (!DATE_RE.test(date) || (slot !== 'MORNING' && slot !== 'EVENING')) return null;
+  const riders = Array.isArray(d['riders']) ? d['riders'].map((r) => String(r)) : [];
+  return { id: snap.id, date, slot, riders };
+}
+
+function timed<T>(p: Promise<T>, ms = TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new FriendlyError("Can't reach storage right now. Check your connection and try again.")),
+      ms,
+    );
+    p.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}

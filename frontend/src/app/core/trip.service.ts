@@ -1,40 +1,32 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
 import { Rider, Trip, TripRequest } from './models';
 
-@Injectable({ providedIn: 'root' })
-export class TripService {
-  private readonly http = inject(HttpClient);
-  private readonly base = `${environment.apiUrl}/api`;
-
-  list(from: string, to: string): Observable<Trip[]> {
-    return this.http.get<Trip[]>(`${this.base}/trips`, { params: { from, to } });
-  }
-
-  create(req: TripRequest): Observable<Trip> {
-    return this.http.post<Trip>(`${this.base}/trips`, req);
-  }
-
-  update(id: number, req: TripRequest): Observable<Trip> {
-    return this.http.put<Trip>(`${this.base}/trips/${id}`, req);
-  }
-
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/trips/${id}`);
-  }
-
-  riders(): Observable<Rider[]> {
-    return this.http.get<Rider[]>(`${this.base}/riders`);
-  }
+/**
+ * Where trips are saved. Two implementations:
+ * - HttpTripService: the Java (Spring Boot) API — the normal build.
+ * - ClaudeDbTripService: Claude artifact storage — the `claude` build hosted on claude.ai.
+ */
+export abstract class TripService {
+  abstract list(from: string, to: string): Observable<Trip[]>;
+  abstract create(req: TripRequest): Observable<Trip>;
+  abstract update(id: Trip['id'], req: TripRequest): Observable<Trip>;
+  abstract delete(id: Trip['id']): Observable<void>;
+  abstract riders(): Observable<Rider[]>;
 }
 
-/** Pulls a readable message out of an API error. */
+/** An error whose message is already fit to show the user. */
+export class FriendlyError extends Error {}
+
+/** Pulls a readable message out of an error from either backend. */
 export function errorMessage(err: unknown): string {
+  if (err instanceof FriendlyError) return err.message;
   if (err instanceof HttpErrorResponse) {
     if (err.status === 0) return 'Cannot reach the server. Check your internet connection.';
     return err.error?.detail || err.error?.message || `Something went wrong (${err.status})`;
   }
+  const code = (err as { code?: string } | null)?.code;
+  if (code === 'quota_exceeded') return 'Storage is full. Delete some old trips and try again.';
+  if (code) return "Couldn't save to storage right now. Please try again.";
   return 'Something went wrong';
 }

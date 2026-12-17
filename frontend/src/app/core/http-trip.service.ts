@@ -1,0 +1,33 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { Rider, Trip, TripRequest } from './models';
+import { TripService } from './trip.service';
+
+/** Saves trips through the Java backend's REST API. */
+@Injectable()
+export class HttpTripService extends TripService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.apiUrl}/api`;
+
+  list(from: string, to: string): Observable<Trip[]> {
+    return this.http.get<Trip[]>(`${this.base}/trips`, { params: { from, to } });
+  }
+
+  create(req: TripRequest): Observable<Trip> {
+    return this.http.post<Trip>(`${this.base}/trips`, req);
+  }
+
+  update(id: Trip['id'], req: TripRequest): Observable<Trip> {
+    return this.http.put<Trip>(`${this.base}/trips/${id}`, req);
+  }
+
+  delete(id: Trip['id']): Observable<void> {
+    return this.http.delete<void>(`${this.base}/trips/${id}`);
+  }
+
+  riders(): Observable<Rider[]> {
+    return this.http.get<Rider[]>(`${this.base}/riders`);
+  }
+}

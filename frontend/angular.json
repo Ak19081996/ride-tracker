@@ -79,6 +79,29 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "claude": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "900kB",
+                  "maximumError": "1.5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
+                }
+              ],
+              "outputHashing": "all",
+              "baseHref": "./",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.claude.ts"
+                }
+              ],
+              "outputPath": "dist/claude"
             }
           },
           "defaultConfiguration": "production"
