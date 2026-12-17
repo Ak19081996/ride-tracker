@@ -2,10 +2,12 @@ name: Keep app awake
 
 # Render's free plan puts the app to sleep after 15 minutes without visitors,
 # and the next visit waits about a minute. This visits it every 10 minutes
-# from 05:30 to 23:30 India time (00:00-17:59 UTC). Delete this file to stop.
+# from 18:00 to 23:00 India time (12:30-17:30 UTC). Delete this file to stop.
 on:
   schedule:
-    - cron: '*/10 0-17 * * *'
+    - cron: '30-59/10 12 * * *'   # 18:00-18:20 IST
+    - cron: '*/10 13-16 * * *'    # 18:30-22:20 IST
+    - cron: '0-30/10 17 * * *'    # 22:30-23:00 IST
   workflow_dispatch:
 
 jobs:
