@@ -1,5 +1,8 @@
 package com.ridetracker.trip;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.ridetracker.rider.Rider;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -10,16 +13,40 @@ import java.util.List;
 public final class TripDtos {
     private TripDtos() {}
 
+    /** A person on a trip. Phone is optional; when given it is saved for that person. */
+    public record RiderInput(
+            @Size(max = 80) String name,
+            @Size(max = 25) String phone) {
+
+        /** Also accept a plain name, as older clients sent: "riders": ["Arun"]. */
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        public static RiderInput ofName(String name) {
+            return new RiderInput(name, null);
+        }
+
+        @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+        public static RiderInput of(@com.fasterxml.jackson.annotation.JsonProperty("name") String name,
+                                    @com.fasterxml.jackson.annotation.JsonProperty("phone") String phone) {
+            return new RiderInput(name, phone);
+        }
+    }
+
     public record TripRequest(
             @NotNull LocalDate date,
             @NotNull TripSlot slot,
             @NotEmpty(message = "add at least one person")
-            List<@Size(min = 1, max = 80) String> riders) {}
+            List<@Valid @NotNull RiderInput> riders) {}
 
-    public record TripResponse(Long id, LocalDate date, TripSlot slot, List<String> riders) {
+    public record RiderView(String name, String phone) {
+        static RiderView of(Rider r) {
+            return new RiderView(r.getName(), r.getPhone());
+        }
+    }
+
+    public record TripResponse(Long id, LocalDate date, TripSlot slot, List<RiderView> riders) {
         static TripResponse of(Trip t) {
             return new TripResponse(t.getId(), t.getDate(), t.getSlot(),
-                    t.getRiders().stream().map(r -> r.getName()).toList());
+                    t.getRiders().stream().map(RiderView::of).toList());
         }
     }
 }

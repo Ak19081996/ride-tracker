@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:test-${random.uuid};DB_CLOSE_DELAY=-1",
         "app.username=driver",
         "app.password=secret123"
 })
@@ -58,7 +58,7 @@ class TripApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"2026-12-17\",\"slot\":\"MORNING\",\"riders\":[\"Arun\",\" priya \",\"arun\"]}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.riders", contains("Arun", "priya")))
+                .andExpect(jsonPath("$.riders[*].name", contains("Arun", "priya")))
                 .andReturn().getResponse().getContentAsString();
         long id = json.readTree(created).get("id").asLong();
 
@@ -72,7 +72,7 @@ class TripApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"2026-12-17\",\"slot\":\"EVENING\",\"riders\":[\"ARUN\",\"Rahul\"]}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.riders", contains("Arun", "Rahul")));
+                .andExpect(jsonPath("$.riders[*].name", contains("Arun", "Rahul")));
 
         mvc.perform(get("/api/trips?from=2026-12-01&to=2026-12-31").header("Authorization", token))
                 .andExpect(status().isOk())
@@ -86,7 +86,7 @@ class TripApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"2026-12-17\",\"slot\":\"MORNING\",\"riders\":[\"Priya\"]}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.riders", contains("priya")));
+                .andExpect(jsonPath("$.riders[*].name", contains("priya")));
 
         mvc.perform(delete("/api/trips/" + id).header("Authorization", token))
                 .andExpect(status().isNoContent());
@@ -101,5 +101,34 @@ class TripApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"2026-12-17\",\"slot\":\"MORNING\",\"riders\":[]}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void phoneNumbersAreSavedPerPerson() throws Exception {
+        // new style: objects with an optional phone
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-17\",\"slot\":\"MORNING\",\"riders\":[{\"name\":\"Arun\",\"phone\":\"+91 98470-12345\"},{\"name\":\"Priya\"}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.riders[0].phone").value("+919847012345"))
+                .andExpect(jsonPath("$.riders[1].phone").doesNotExist());
+
+        // a later trip without a phone keeps the saved number
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-17\",\"slot\":\"EVENING\",\"riders\":[{\"name\":\"arun\"}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.riders[0].phone").value("+919847012345"));
+
+        mvc.perform(get("/api/riders").header("Authorization", token))
+                .andExpect(jsonPath("$[0].name").value("Arun"))
+                .andExpect(jsonPath("$[0].phone").value("+919847012345"));
+
+        // bad number is rejected
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-18\",\"slot\":\"MORNING\",\"riders\":[{\"name\":\"Rahul\",\"phone\":\"abc\"}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Phone number for Rahul doesn't look right"));
     }
 }

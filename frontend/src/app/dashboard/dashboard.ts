@@ -14,6 +14,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
 import { addDays, toIsoDate } from '../core/dates';
 import { Trip, TripSlot } from '../core/models';
+import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 
@@ -44,7 +45,7 @@ export class DashboardPage {
 
   protected readonly summary = computed(() => {
     const list = this.loaded();
-    const people = new Set(list.flatMap((t) => t.riders.map((r) => r.toLowerCase())));
+    const people = new Set(list.flatMap((t) => t.riders.map((r) => r.name.toLowerCase())));
     return { trips: list.length, people: people.size };
   });
 
@@ -53,7 +54,7 @@ export class DashboardPage {
       const s = SLOT_TIMES[t.slot];
       return {
         id: String(t.id),
-        title: t.riders.join(', '),
+        title: t.riders.map((r) => r.name).join(', '),
         start: `${t.date}T${s.start}`,
         end: `${t.date}T${s.end}`,
         classNames: [t.slot === 'MORNING' ? 'trip-morning' : 'trip-evening'],
@@ -104,12 +105,16 @@ export class DashboardPage {
   private renderEvent(arg: EventContentArg) {
     const trip = arg.event.extendedProps['trip'] as Trip;
     const s = SLOT_TIMES[trip.slot];
-    const names = trip.riders.join(', ');
+    const names = trip.riders.map((r) => r.name).join(', ');
+    // Day view has room for phone numbers.
+    const withPhones = trip.riders
+      .map((r) => escapeHtml(r.name) + (r.phone ? ` <span class="ev-phone">${escapeHtml(formatPhone(r.phone))}</span>` : ''))
+      .join('<br>');
     const viewType = arg.view.type;
     const html =
       viewType === 'dayGridMonth'
         ? `<div class="ev"><span class="ev-icon">${s.icon}</span><span class="ev-names">${escapeHtml(names)}</span></div>`
-        : `<div class="ev ev-block"><div class="ev-title">${s.icon} <span class="ev-label">${s.label} · </span>${trip.riders.length}</div><div class="ev-names">${escapeHtml(names)}</div></div>`;
+        : `<div class="ev ev-block"><div class="ev-title">${s.icon} <span class="ev-label">${s.label} · </span>${trip.riders.length}</div><div class="ev-names">${viewType === 'timeGridDay' ? withPhones : escapeHtml(names)}</div></div>`;
     return { html };
   }
 

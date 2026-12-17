@@ -1,7 +1,9 @@
 package com.ridetracker.trip;
 
+import com.ridetracker.rider.Phones;
 import com.ridetracker.rider.Rider;
 import com.ridetracker.rider.RiderRepository;
+import com.ridetracker.trip.TripDtos.RiderInput;
 import com.ridetracker.trip.TripDtos.TripRequest;
 import com.ridetracker.trip.TripDtos.TripResponse;
 import org.springframework.http.HttpStatus;
@@ -75,20 +77,29 @@ public class TripService {
                 "A " + slot + " trip already exists on " + req.date());
     }
 
-    /** Turns typed names into Rider rows, reusing existing people and dropping duplicates. */
-    private List<Rider> resolveRiders(List<String> names) {
-        Map<String, String> unique = new LinkedHashMap<>();
-        for (String raw : names) {
-            if (raw == null) continue;
-            String clean = raw.trim().replaceAll("\\s+", " ");
-            if (!clean.isEmpty()) unique.putIfAbsent(Rider.keyOf(clean), clean);
+    /**
+     * Turns the people on a trip into Rider rows: reuses existing people (matched by name,
+     * ignoring case), drops duplicates, and saves a phone number when one is given.
+     */
+    private List<Rider> resolveRiders(List<RiderInput> inputs) {
+        Map<String, RiderInput> unique = new LinkedHashMap<>();
+        for (RiderInput in : inputs) {
+            if (in == null || in.name() == null) continue;
+            String clean = in.name().trim().replaceAll("\\s+", " ");
+            if (clean.isEmpty()) continue;
+            String phone = Phones.normalize(in.phone(), clean);
+            unique.merge(Rider.keyOf(clean), new RiderInput(clean, phone),
+                    (first, dup) -> first.phone() != null ? first : new RiderInput(first.name(), dup.phone()));
         }
         if (unique.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add at least one person");
         }
-        return unique.entrySet().stream()
-                .map(e -> riders.findByNameKey(e.getKey())
-                        .orElseGet(() -> riders.save(new Rider(e.getValue()))))
-                .toList();
+        return unique.entrySet().stream().map(e -> {
+            RiderInput in = e.getValue();
+            Rider rider = riders.findByNameKey(e.getKey())
+                    .orElseGet(() -> riders.save(new Rider(in.name())));
+            if (in.phone() != null) rider.setPhone(in.phone());
+            return rider;
+        }).toList();
     }
 }

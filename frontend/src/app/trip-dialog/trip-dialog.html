@@ -44,10 +44,15 @@
 
     <label for="name-input">Who joined?</label>
     <div class="chip-box" (click)="nameInput.focus()">
-      @for (name of names(); track name) {
+      @for (r of riders(); track r.name) {
         <span class="chip">
-          {{ name }}
-          <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + name" (click)="removeName(name); $event.stopPropagation()">
+          <button type="button" class="chip-body" [attr.aria-label]="'Edit ' + r.name" (click)="editRider(r); $event.stopPropagation()">
+            <span class="chip-name">{{ r.name }}</span>
+            @if (r.phone) {
+              <span class="chip-phone">{{ formatPhone(r.phone) }}</span>
+            }
+          </button>
+          <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + r.name" (click)="removeRider(r); $event.stopPropagation()">
             ✕
           </button>
         </span>
@@ -59,22 +64,41 @@
         placeholder="Type a name"
         autocomplete="off"
         autocapitalize="words"
-        enterkeyhint="done"
+        enterkeyhint="next"
         [value]="typed()"
         (input)="typed.set($any($event.target).value)"
         (keydown)="onKeydown($event)"
       />
-      @if (typed().trim()) {
-        <button type="button" class="chip-add" (click)="addTyped(); $event.stopPropagation()">Add</button>
-      }
     </div>
+
+    <div class="phone-row">
+      <input
+        id="phone-input"
+        type="tel"
+        inputmode="tel"
+        autocomplete="off"
+        enterkeyhint="done"
+        aria-label="Phone number (optional)"
+        [placeholder]="savedPhoneHint() ? 'Saved: ' + savedPhoneHint() : 'Phone (optional)'"
+        [value]="typedPhone()"
+        (input)="typedPhone.set($any($event.target).value)"
+        (keydown)="onPhoneKeydown($event)"
+      />
+      <button type="button" class="add-person" [disabled]="!typed().trim()" (click)="addTyped()">Add</button>
+    </div>
+    <div class="muted small">Tap a name to change it or its phone number.</div>
 
     @if (suggestions().length) {
       <div class="suggest">
         <span class="muted small">{{ typed().trim() ? 'Matches' : 'Past riders' }}</span>
         <div class="suggest-list">
-          @for (s of suggestions(); track s) {
-            <button type="button" class="suggest-item" (click)="pick(s)">+ {{ s }}</button>
+          @for (s of suggestions(); track s.name) {
+            <button type="button" class="suggest-item" (click)="pick(s)">
+              + {{ s.name }}
+              @if (s.phone) {
+                <span class="suggest-phone">{{ formatPhone(s.phone) }}</span>
+              }
+            </button>
           }
         </div>
       </div>

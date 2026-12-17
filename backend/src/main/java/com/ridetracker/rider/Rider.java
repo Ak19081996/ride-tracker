@@ -23,6 +23,10 @@ public class Rider {
     @Column(name = "name_key", nullable = false, unique = true, length = 80)
     private String nameKey;
 
+    /** Optional contact number, e.g. "+91 98470 12345". */
+    @Column(length = 20)
+    private String phone;
+
     protected Rider() {}
 
     public Rider(String name) {
@@ -37,4 +41,6 @@ public class Rider {
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getNameKey() { return nameKey; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 }

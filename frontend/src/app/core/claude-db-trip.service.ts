@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, defer } from 'rxjs';
-import { Rider, Trip, TripRequest, TripSlot } from './models';
+import { Rider, RiderRef, Trip, TripRequest, TripSlot } from './models';
+import { normalizePhone } from './phone';
 import { FriendlyError, TripService } from './trip.service';
 
 /* Minimal typing for the claude.ai artifact runtime (only what this file uses). */
@@ -31,10 +32,16 @@ declare global {
 const TIMEOUT_MS = 10_000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const DIRECTORY = 'people/directory';
+
+/** Saved phone numbers, keyed by lower-cased name. */
+type Directory = Record<string, { name: string; phone: string | null }>;
+
 /**
  * Saves trips in the claude.ai artifact's own storage.
- * One document per trip at trips/<date>_<slot>, so a day can only ever hold
- * one Morning and one Evening trip.
+ * - One document per trip at trips/<date>_<slot>, so a day can only ever hold
+ *   one Morning and one Evening trip. Its riders are stored as names.
+ * - Phone numbers live in one document, people/directory, keyed by name.
  */
 @Injectable()
 export class ClaudeDbTripService extends TripService {
@@ -43,11 +50,12 @@ export class ClaudeDbTripService extends TripService {
   list(from: string, to: string): Observable<Trip[]> {
     return defer(async () => {
       const db = await this.db();
-      const snap = await timed(
-        db.collection('trips').where('date', '>=', from).where('date', '<=', to).get(),
-      );
+      const [snap, dir] = await Promise.all([
+        timed(db.collection('trips').where('date', '>=', from).where('date', '<=', to).get()),
+        this.directory(db),
+      ]);
       return snap.docs
-        .map(toTrip)
+        .map((d) => toTrip(d, dir))
         .filter((t): t is Trip => !!t)
         .sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot));
     });
@@ -59,8 +67,8 @@ export class ClaudeDbTripService extends TripService {
       const body = toBody(req);
       const ref = db.doc(`trips/${docId(body.date, body.slot)}`);
       if ((await timed(ref.get())).exists) throw conflict(body.date, body.slot);
-      await timed(ref.set({ ...body, createdAt: new Date().toISOString() }));
-      return { id: docId(body.date, body.slot), ...body };
+      await timed(ref.set({ ...stored(body), createdAt: new Date().toISOString() }));
+      return { id: docId(body.date, body.slot), ...body, riders: await this.savePhones(db, body.riders) };
     });
   }
 
@@ -73,14 +81,14 @@ export class ClaudeDbTripService extends TripService {
       const createdAt = (old.data()?.['createdAt'] as string) ?? new Date().toISOString();
       const newId = docId(body.date, body.slot);
       if (newId === String(id)) {
-        await timed(oldRef.set({ ...body, createdAt }));
+        await timed(oldRef.set({ ...stored(body), createdAt }));
       } else {
         const newRef = db.doc(`trips/${newId}`);
         if ((await timed(newRef.get())).exists) throw conflict(body.date, body.slot);
-        await timed(newRef.set({ ...body, createdAt }));
+        await timed(newRef.set({ ...stored(body), createdAt }));
         await timed(oldRef.delete());
       }
-      return { id: newId, ...body };
+      return { id: newId, ...body, riders: await this.savePhones(db, body.riders) };
     });
   }
 
@@ -95,15 +103,36 @@ export class ClaudeDbTripService extends TripService {
   riders(): Observable<Rider[]> {
     return defer(async () => {
       const db = await this.db();
-      const snap = await timed(db.collection('trips').get());
-      const names = new Map<string, string>();
-      for (const t of snap.docs.map(toTrip)) {
-        t?.riders.forEach((n) => names.has(n.toLowerCase()) || names.set(n.toLowerCase(), n));
+      const [snap, dir] = await Promise.all([timed(db.collection('trips').get()), this.directory(db)]);
+      const people = new Map<string, RiderRef>();
+      for (const t of snap.docs.map((d) => toTrip(d, dir))) {
+        t?.riders.forEach((r) => people.has(r.name.toLowerCase()) || people.set(r.name.toLowerCase(), r));
       }
-      return [...names.entries()]
+      return [...people.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([, name], i) => ({ id: i + 1, name }));
+        .map(([, r], i) => ({ id: i + 1, name: r.name, phone: r.phone ?? null }));
     });
+  }
+
+  private async directory(db: Db): Promise<Directory> {
+    const snap = await timed(db.doc(DIRECTORY).get());
+    const people = snap.data()?.['people'];
+    return people && typeof people === 'object' ? { ...(people as Directory) } : {};
+  }
+
+  /** Saves any new or changed phone numbers; returns the riders with their current phones. */
+  private async savePhones(db: Db, riders: RiderRef[]): Promise<RiderRef[]> {
+    const dir = await this.directory(db);
+    let changed = false;
+    for (const r of riders) {
+      const key = r.name.toLowerCase();
+      if (r.phone && dir[key]?.phone !== r.phone) {
+        dir[key] = { name: r.name, phone: r.phone };
+        changed = true;
+      }
+    }
+    if (changed) await timed(db.doc(DIRECTORY).set({ people: dir }));
+    return riders.map((r) => ({ name: r.name, phone: r.phone ?? dir[r.name.toLowerCase()]?.phone ?? null }));
   }
 
   private async db(): Promise<Db> {
@@ -129,25 +158,35 @@ function conflict(date: string, slot: TripSlot): FriendlyError {
 }
 
 /** Validates and tidies a request the same way the Java backend does. */
-function toBody(req: TripRequest): { date: string; slot: TripSlot; riders: string[] } {
+function toBody(req: TripRequest): { date: string; slot: TripSlot; riders: RiderRef[] } {
   if (!DATE_RE.test(req.date)) throw new FriendlyError('Pick a valid date');
   if (req.slot !== 'MORNING' && req.slot !== 'EVENING') throw new FriendlyError('Pick Morning or Evening');
-  const unique = new Map<string, string>();
+  const unique = new Map<string, RiderRef>();
   for (const raw of req.riders ?? []) {
-    const name = String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
-    if (name && !unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+    const name = String(raw?.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!name) continue;
+    const phone = normalizePhone(raw?.phone);
+    if (phone === undefined) throw new FriendlyError(`Phone number for ${name} doesn't look right`);
+    const prev = unique.get(name.toLowerCase());
+    unique.set(name.toLowerCase(), { name: prev?.name ?? name, phone: phone ?? prev?.phone ?? null });
   }
   if (!unique.size) throw new FriendlyError('Add at least one person');
   return { date: req.date, slot: req.slot, riders: [...unique.values()] };
 }
 
-function toTrip(snap: DocSnap): Trip | null {
+/** What a trip document holds: riders as plain names (phones are kept in the directory). */
+function stored(body: { date: string; slot: TripSlot; riders: RiderRef[] }) {
+  return { date: body.date, slot: body.slot, riders: body.riders.map((r) => r.name) };
+}
+
+function toTrip(snap: DocSnap, dir: Directory = {}): Trip | null {
   const d = snap.data();
   if (!snap.exists || !d) return null;
   const date = String(d['date'] ?? '');
   const slot = d['slot'];
   if (!DATE_RE.test(date) || (slot !== 'MORNING' && slot !== 'EVENING')) return null;
-  const riders = Array.isArray(d['riders']) ? d['riders'].map((r) => String(r)) : [];
+  const names = Array.isArray(d['riders']) ? d['riders'].map((r) => String(r)) : [];
+  const riders = names.map((name) => ({ name, phone: dir[name.toLowerCase()]?.phone ?? null }));
   return { id: snap.id, date, slot, riders };
 }
 

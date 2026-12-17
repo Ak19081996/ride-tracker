@@ -16,6 +16,7 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 - **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
   - Each name becomes a tag with an ✕ to remove it.
+  - Add an optional **phone number** for each person. It's saved with that person and filled in next time; tap a name tag to change it.
   - Past riders are suggested as you type.
   - Each date can have only one Morning and one Evening trip. Picking an existing one opens it for editing.
 - **Edit / delete**: tap any trip on the calendar.
@@ -108,10 +109,10 @@ All endpoints except login need `Authorization: Bearer <token>`.
 |---|---|---|
 | POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt }` |
 | GET | `/api/trips?from=2026-12-01&to=2026-12-31` | List trips in a date range |
-| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "riders": ["Arun", "Priya"] }` |
+| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }` (plain names like `"riders": ["Arun"]` also work) |
 | PUT | `/api/trips/{id}` | same as POST |
 | DELETE | `/api/trips/{id}` | |
-| GET | `/api/riders` | Everyone who has ridden (for suggestions) |
+| GET | `/api/riders` | Everyone who has ridden, with saved phone numbers (for suggestions) |
 
 ## Tests
 

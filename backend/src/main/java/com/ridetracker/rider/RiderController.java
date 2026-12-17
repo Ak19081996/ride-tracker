@@ -10,7 +10,7 @@ import java.util.List;
 @RequestMapping("/api/riders")
 public class RiderController {
 
-    public record RiderDto(Long id, String name) {}
+    public record RiderDto(Long id, String name, String phone) {}
 
     private final RiderRepository riders;
 
@@ -22,7 +22,7 @@ public class RiderController {
     @GetMapping
     public List<RiderDto> list() {
         return riders.findAllByOrderByNameKeyAsc().stream()
-                .map(r -> new RiderDto(r.getId(), r.getName()))
+                .map(r -> new RiderDto(r.getId(), r.getName(), r.getPhone()))
                 .toList();
     }
 }

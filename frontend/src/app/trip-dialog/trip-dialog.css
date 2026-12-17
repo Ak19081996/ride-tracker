@@ -127,6 +127,51 @@ label,
   font-weight: 600;
   font-size: 15px;
 }
+.chip-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.15;
+}
+.chip-phone {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.phone-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.phone-row input {
+  flex: 1;
+}
+.add-person {
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  border-radius: 12px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.add-person:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.suggest-phone {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 4px;
+}
 .chip-x {
   width: 22px;
   height: 22px;
@@ -146,15 +191,6 @@ label,
   box-shadow: none !important;
   padding: 6px 4px !important;
   outline: none;
-}
-.chip-add {
-  border: none;
-  background: var(--brand);
-  color: #fff;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-weight: 600;
-  cursor: pointer;
 }
 .suggest {
   margin-top: 10px;
