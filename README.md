@@ -44,6 +44,34 @@ npm start
 Open http://localhost:4200 and log in with the username and password you set above.
 `npm start` forwards `/api` calls to the backend (see `frontend/proxy.conf.json`).
 
+## Put it online (free): Neon + Render
+
+The app runs as **one service**: the Angular screens are bundled inside the Java server (see `Dockerfile`).
+Your data lives in a free **Neon** PostgreSQL database, so it isn't lost when the server restarts.
+
+### Step 1: Create the database on Neon (about 3 minutes)
+1. Sign up at https://neon.tech (you can use **Continue with GitHub**).
+2. Create a project named `ride-tracker`. For region, pick **Asia Pacific (Singapore)**, the closest to Kochi.
+3. On the project dashboard, click **Connect** and copy the connection string. It looks like
+   `postgresql://neondb_owner:xxxx@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`
+
+### Step 2: Deploy on Render (about 5 minutes)
+1. Sign up at https://render.com with **GitHub**.
+2. Click **New → Blueprint** and pick the `ride-tracker` repository. Render reads `render.yaml`.
+3. Fill in the three values it asks for:
+   - `APP_USERNAME`: the username you want to log in with
+   - `APP_PASSWORD`: a strong password
+   - `DATABASE_URL`: the Neon connection string from Step 1
+4. Click **Deploy Blueprint**. The first build takes about 5–8 minutes.
+5. When it shows **Live**, open the URL, e.g. `https://ride-tracker-xxxx.onrender.com`.
+
+### Step 3: Add it to your iPhone
+Open the Render URL in **Safari** → tap **Share** → **Add to Home Screen**.
+
+**Free plan notes**
+- If nobody uses the app for 15 minutes, Render puts it to sleep. The next time you open it, it takes **about 1 minute to wake up**. After that it's fast.
+- Every time you push to `main` on GitHub, Render redeploys automatically.
+
 ## Configuration (backend environment variables)
 
 | Variable | Default | What it is |
@@ -53,8 +81,9 @@ Open http://localhost:4200 and log in with the username and password you set abo
 | `APP_JWT_SECRET` | dev value | Secret for signing logins, at least 32 random characters: **change it in production** |
 | `APP_TOKEN_DAYS` | `30` | How many days you stay logged in |
 | `APP_ALLOWED_ORIGINS` | `http://localhost:4200` | Frontend URL(s), comma-separated |
-| `SPRING_PROFILES_ACTIVE` | – | Set to `postgres` to use PostgreSQL |
-| `DATABASE_URL` / `DATABASE_USERNAME` / `DATABASE_PASSWORD` | – | Database connection, as a JDBC URL |
+| `DATABASE_URL` | local H2 file | Database. Accepts a `postgresql://user:pass@host/db` link (Neon, Render, Supabase) or a `jdbc:` URL |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | – | Only needed with a `jdbc:` URL |
+| `SPRING_PROFILES_ACTIVE` | – | Set to `postgres` to use the local Docker PostgreSQL below |
 
 ### Using PostgreSQL
 
@@ -82,11 +111,6 @@ All endpoints except login need `Authorization: Bearer <token>`.
 ```bash
 cd backend && mvn test
 ```
-
-## Use it on iPhone
-
-Once it is hosted online, open the site in **Safari**, tap **Share → Add to Home Screen**.
-It opens full-screen like an app.
 
 ## Roadmap
 

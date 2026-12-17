@@ -1,0 +1,19 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repository.
+services:
+  - type: web
+    name: ride-tracker
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_USERNAME
+        sync: false # you type it in when deploying
+      - key: APP_PASSWORD
+        sync: false # you type it in when deploying
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_TOKEN_DAYS
+        value: "60"

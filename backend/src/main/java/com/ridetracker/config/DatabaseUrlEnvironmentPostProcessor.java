@@ -1,0 +1,63 @@
+package com.ridetracker.config;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.env.EnvironmentPostProcessor;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Lets DATABASE_URL be given the way hosting providers (Neon, Render, Supabase…) show it:
+ * {@code postgresql://user:password@host/dbname?sslmode=require}.
+ * It is turned into the JDBC URL, username and password Spring expects.
+ * A value that already starts with {@code jdbc:} is left alone.
+ */
+public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProcessor {
+
+    @Override
+    public void postProcessEnvironment(ConfigurableEnvironment env, SpringApplication app) {
+        String raw = env.getProperty("DATABASE_URL");
+        Map<String, Object> props = convert(raw);
+        if (!props.isEmpty()) {
+            env.getPropertySources().addFirst(new MapPropertySource("databaseUrl", props));
+        }
+    }
+
+    static Map<String, Object> convert(String raw) {
+        Map<String, Object> props = new HashMap<>();
+        if (raw == null || !(raw.startsWith("postgres://") || raw.startsWith("postgresql://"))) {
+            return props;
+        }
+        URI uri = URI.create(raw.trim());
+        StringBuilder jdbc = new StringBuilder("jdbc:postgresql://").append(uri.getHost());
+        if (uri.getPort() > 0) jdbc.append(':').append(uri.getPort());
+        jdbc.append(uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/postgres" : uri.getRawPath());
+        String query = uri.getRawQuery();
+        // channel_binding is a libpq option the Java driver does not accept.
+        if (query != null) {
+            query = String.join("&", java.util.Arrays.stream(query.split("&"))
+                    .filter(p -> !p.startsWith("channel_binding="))
+                    .toList());
+        }
+        if (query == null || query.isEmpty()) query = "sslmode=require";
+        jdbc.append('?').append(query);
+        props.put("spring.datasource.url", jdbc.toString());
+
+        String userInfo = uri.getRawUserInfo();
+        if (userInfo != null) {
+            String[] parts = userInfo.split(":", 2);
+            props.put("spring.datasource.username", decode(parts[0]));
+            if (parts.length > 1) props.put("spring.datasource.password", decode(parts[1]));
+        }
+        return props;
+    }
+
+    private static String decode(String s) {
+        return URLDecoder.decode(s, StandardCharsets.UTF_8);
+    }
+}

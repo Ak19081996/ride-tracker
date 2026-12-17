@@ -1,0 +1,32 @@
+package com.ridetracker.config;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DatabaseUrlEnvironmentPostProcessorTest {
+
+    @Test
+    void convertsNeonStyleUrl() {
+        Map<String, Object> p = DatabaseUrlEnvironmentPostProcessor.convert(
+                "postgresql://ride_owner:p%40ss@ep-cool-1.ap-southeast-1.aws.neon.tech/ridetracker?sslmode=require&channel_binding=require");
+        assertThat(p.get("spring.datasource.url"))
+                .isEqualTo("jdbc:postgresql://ep-cool-1.ap-southeast-1.aws.neon.tech/ridetracker?sslmode=require");
+        assertThat(p.get("spring.datasource.username")).isEqualTo("ride_owner");
+        assertThat(p.get("spring.datasource.password")).isEqualTo("p@ss");
+    }
+
+    @Test
+    void keepsPortAndAddsSsl() {
+        Map<String, Object> p = DatabaseUrlEnvironmentPostProcessor.convert("postgres://u:pw@db.example.com:5433/app");
+        assertThat(p.get("spring.datasource.url")).isEqualTo("jdbc:postgresql://db.example.com:5433/app?sslmode=require");
+    }
+
+    @Test
+    void leavesJdbcUrlAlone() {
+        assertThat(DatabaseUrlEnvironmentPostProcessor.convert("jdbc:h2:mem:x")).isEmpty();
+        assertThat(DatabaseUrlEnvironmentPostProcessor.convert(null)).isEmpty();
+    }
+}
