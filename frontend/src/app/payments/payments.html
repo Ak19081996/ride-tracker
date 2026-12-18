@@ -104,54 +104,5 @@
 </main>
 
 @if (remind(); as r) {
-  <div class="remind-layer">
-    <div class="backdrop" (click)="closeRemind()"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="remind-title">
-      <div class="sheet-head">
-        <h2 id="remind-title">💬 Remind {{ r.name }}</h2>
-        <button type="button" class="icon-btn" aria-label="Close" (click)="closeRemind()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <p class="muted-line">
-          {{ r.rides.length }} unpaid {{ r.rides.length === 1 ? 'ride' : 'rides' }}:
-          @for (ride of r.rides; track ride.date + ride.slot; let last = $last) {
-            <b>{{ rideLabel(ride) }}</b>{{ last ? '' : ', ' }}
-          }
-        </p>
-
-        <label for="remind-amount">Amount to pay (₹)</label>
-        <div class="amount-row">
-          <span class="rupee" aria-hidden="true">₹</span>
-          <input
-            id="remind-amount"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="e.g. {{ quickAmounts()[0] }}"
-            [value]="amount()"
-            (input)="amount.set($any($event.target).value)"
-          />
-        </div>
-        <div class="chips">
-          @for (a of quickAmounts(); track a) {
-            <button type="button" class="chip" [class.on]="amountValue() === a" (click)="amount.set('' + a)">₹{{ a }}</button>
-          }
-        </div>
-
-        @if (!auth.mobile()) {
-          <p class="warn">Your account has no mobile number, so the message won't include a number to pay to.</p>
-        }
-
-        <span class="label-like">Message</span>
-        <pre class="preview">{{ reminder() }}</pre>
-
-        @if (reminderLink(); as link) {
-          <a class="btn wa" [href]="link" target="_blank" rel="noopener" (click)="closeRemind()">Open WhatsApp</a>
-        } @else {
-          <button type="button" class="btn wa" disabled>Enter the amount</button>
-        }
-        <p class="hint small">WhatsApp opens with this message typed. Tap Send there.</p>
-      </div>
-    </section>
-  </div>
+  <app-remind-dialog [name]="r.name" [phone]="r.phone" [rides]="r.rides" (closed)="closeRemind()" />
 }

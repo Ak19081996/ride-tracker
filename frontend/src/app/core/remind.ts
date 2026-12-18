@@ -28,31 +28,71 @@ export function formatAmount(amount: number): string {
   return amount.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
+export type ReminderAmount =
+  | { mode: 'TOTAL'; total: number }
+  | { mode: 'SAME'; rate: number }
+  | { mode: 'EACH'; amounts: number[] };
+
+/** Unpaid rides grouped by day: "Thu, 17 Dec – Morning & Evening". */
+export function dayLines(rides: UnpaidRide[]): string[] {
+  const days: { date: string; slots: string[] }[] = [];
+  for (const r of rides) {
+    const last = days[days.length - 1];
+    const slot = r.slot === 'MORNING' ? 'Morning' : 'Evening';
+    if (last?.date === r.date) last.slots.push(slot);
+    else days.push({ date: r.date, slots: [slot] });
+  }
+  return days.map((d) => `${rideLabel({ date: d.date, slot: 'MORNING' }).split(' – ')[0]} – ${d.slots.join(' & ')}`);
+}
+
+/** Total to ask for, or null while the amount isn't filled in properly. */
+export function reminderTotal(rides: UnpaidRide[], amount: ReminderAmount): number | null {
+  let total: number;
+  if (amount.mode === 'TOTAL') total = amount.total;
+  else if (amount.mode === 'SAME') total = amount.rate * rides.length;
+  else {
+    if (amount.amounts.length !== rides.length || amount.amounts.some((a) => !Number.isFinite(a) || a < 0)) return null;
+    total = amount.amounts.reduce((a, b) => a + b, 0);
+  }
+  return Number.isFinite(total) && total > 0 ? Math.round(total * 100) / 100 : null;
+}
+
 export function reminderText(opts: {
   rider: string;
   rides: UnpaidRide[];
-  amount: number;
+  amount: ReminderAmount;
   payTo: string | null;
   from: string;
 }): string {
   const first = opts.rider.trim().split(/\s+/)[0] || opts.rider;
   const n = opts.rides.length;
-  const lines = [
+  const total = reminderTotal(opts.rides, opts.amount) ?? 0;
+  const a = opts.amount;
+  const list =
+    a.mode === 'EACH'
+      ? opts.rides.map((r, i) => `• ${rideLabel(r)}: ₹${formatAmount(a.amounts[i] ?? 0)}`)
+      : dayLines(opts.rides).map((l) => `• ${l}`);
+  const amountLine =
+    a.mode === 'TOTAL'
+      ? `Amount: ₹${formatAmount(total)}`
+      : a.mode === 'SAME'
+        ? `Amount: ${n} ${n === 1 ? 'ride' : 'rides'} × ₹${formatAmount(a.rate)} = ₹${formatAmount(total)}`
+        : `Total: ₹${formatAmount(total)}`;
+  return [
     `Hi ${first} 👋`,
     'Gentle reminder about our office rides 🚗',
     '',
     n === 1 ? 'You have 1 ride to pay for:' : `You have ${n} rides to pay for:`,
-    ...opts.rides.map((r) => `• ${rideLabel(r)}`),
+    ...list,
     '',
-    `Amount: ₹${formatAmount(opts.amount)}`,
+    amountLine,
     '',
     opts.payTo
       ? `Please pay to my number ${formatPhone(opts.payTo)} (GPay / PhonePe / any UPI).`
       : 'Please pay me on GPay / PhonePe / any UPI.',
     '',
     `Thank you! – ${opts.from}`,
-  ];
-  return lines.join('\n');
+  ].join('\n');
 }
 
 /** wa.me wants the number with country code and digits only. 10-digit numbers are taken as Indian (+91). */

@@ -5,7 +5,8 @@ import { prettyDate } from '../core/dates';
 import { RiderRef, Trip, TripSlot, tripCount } from '../core/models';
 import { PayState, payState, rideTaken } from '../core/payment';
 import { formatPhone } from '../core/phone';
-import { UnpaidRide, reminderText, rideLabel, unpaidRides, whatsappLink } from '../core/remind';
+import { UnpaidRide, unpaidRides } from '../core/remind';
+import { RemindDialog } from '../core/remind-dialog';
 import { TripService, errorMessage } from '../core/trip.service';
 
 interface DayGroup {
@@ -28,7 +29,7 @@ const SLOT: Record<TripSlot, { icon: string; label: string }> = {
 /** Every trip, newest first, with a paid / need-to-pay switch for each WhatsApp rider. */
 @Component({
   selector: 'app-payments',
-  imports: [NavTabs],
+  imports: [NavTabs, RemindDialog],
   templateUrl: './payments.html',
   styleUrls: ['../dashboard/dashboard.css', './payments.css'],
 })
@@ -51,30 +52,8 @@ export class PaymentsPage implements OnInit {
   /** Riders whose change is being saved, as "tripId|name". */
   protected readonly saving = signal<Set<string>>(new Set());
 
-  /** The "Remind to pay" popup: who it's for, their unpaid rides and the amount typed. */
+  /** The "Remind to pay" popup: who it's for and their unpaid rides. */
   protected readonly remind = signal<{ name: string; phone: string; rides: UnpaidRide[] } | null>(null);
-  protected readonly amount = signal('');
-  protected readonly rideLabel = rideLabel;
-  protected readonly amountValue = computed(() => {
-    const n = Number(this.amount().replace(/[,₹\s]/g, ''));
-    return Number.isFinite(n) && n > 0 ? n : null;
-  });
-  protected readonly reminder = computed(() => {
-    const r = this.remind();
-    const amount = this.amountValue();
-    if (!r) return '';
-    return reminderText({
-      rider: r.name,
-      rides: r.rides,
-      amount: amount ?? 0,
-      payTo: this.auth.mobile(),
-      from: this.auth.username(),
-    });
-  });
-  protected readonly reminderLink = computed(() => {
-    const r = this.remind();
-    return r && this.amountValue() ? whatsappLink(r.phone, this.reminder()) : null;
-  });
 
   protected readonly totals = computed(() => {
     const now = new Date();
@@ -176,17 +155,10 @@ export class PaymentsPage implements OnInit {
     this.error.set('');
     const rides = unpaidRides(this.trips(), rider.name);
     this.remind.set({ name: rider.name, phone: rider.phone, rides });
-    this.amount.set('');
   }
 
   protected closeRemind(): void {
     this.remind.set(null);
-  }
-
-  /** Default amount suggestion: ₹100 per ride. */
-  protected quickAmounts(): number[] {
-    const n = this.remind()?.rides.length || 1;
-    return [...new Set([100 * n, 120 * n])];
   }
 
   private setRiderPaid(id: Trip['id'], name: string, paid: boolean): void {

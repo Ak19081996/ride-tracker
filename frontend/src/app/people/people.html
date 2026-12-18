@@ -120,8 +120,19 @@
             }
             <button type="button" class="icon" [attr.aria-label]="'Edit ' + p.name" (click)="startEdit(p)">✎</button>
           </div>
+          @if (statsFor(p).due) {
+            <div class="row-act">
+              <button type="button" class="remind" [class.off]="!p.phone" [attr.aria-label]="'Remind ' + p.name + ' to pay on WhatsApp'" (click)="openRemind(p)">
+                💬 Remind to pay
+              </button>
+            </div>
+          }
         }
       }
     </section>
   }
 </main>
+
+@if (remind(); as r) {
+  <app-remind-dialog [name]="r.name" [phone]="r.phone" [rides]="r.rides" (closed)="remind.set(null)" />
+}

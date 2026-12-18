@@ -6,6 +6,8 @@ import { NavTabs } from '../core/nav-tabs';
 import { payState } from '../core/payment';
 import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
+import { UnpaidRide, unpaidRides } from '../core/remind';
+import { RemindDialog } from '../core/remind-dialog';
 
 interface PersonStats {
   rides: number;
@@ -16,7 +18,7 @@ interface PersonStats {
 /** The People list: save names and phone numbers, edit or remove them. */
 @Component({
   selector: 'app-people',
-  imports: [NavTabs],
+  imports: [NavTabs, RemindDialog],
   templateUrl: './people.html',
   styleUrls: ['../dashboard/dashboard.css', './people.css'],
 })
@@ -46,6 +48,9 @@ export class PeoplePage implements OnInit {
   protected readonly editError = signal('');
   protected readonly confirmDelete = signal(false);
   protected readonly busy = signal(false);
+
+  /** The "Remind to pay" popup. */
+  protected readonly remind = signal<{ name: string; phone: string; rides: UnpaidRide[] } | null>(null);
 
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();
@@ -88,6 +93,16 @@ export class PeoplePage implements OnInit {
 
   protected statsFor(p: Rider): PersonStats {
     return this.stats().get(p.name.toLowerCase()) ?? { rides: 0, due: 0, upcoming: 0 };
+  }
+
+  /** Opens the popup that asks for the amount, then sends you to WhatsApp. */
+  protected openRemind(p: Rider): void {
+    if (!p.phone) {
+      this.error.set(`Add ${p.name}'s number (tap ✎) to send a reminder.`);
+      return;
+    }
+    this.error.set('');
+    this.remind.set({ name: p.name, phone: p.phone, rides: unpaidRides(this.trips(), p.name) });
   }
 
   protected initial(p: Rider): string {

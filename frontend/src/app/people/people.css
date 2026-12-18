@@ -162,3 +162,30 @@ input {
   text-align: center;
   color: var(--muted);
 }
+
+.person:has(+ .row-act) {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.row-act {
+  padding: 4px 0 10px 46px;
+  border-bottom: 1px solid var(--border);
+}
+.row-act:last-child {
+  border-bottom: 0;
+}
+.remind {
+  padding: 7px 12px;
+  border: 1px solid #25d366;
+  border-radius: 999px;
+  background: #e7fbef;
+  color: #128c7e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.remind.off {
+  border-color: var(--border-strong, #cbd5e1);
+  background: #f8fafc;
+  color: #94a3b8;
+}
