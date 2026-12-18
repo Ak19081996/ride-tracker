@@ -49,4 +49,14 @@ class DatabaseUrlEnvironmentPostProcessorTest {
         org.junit.jupiter.api.Assertions.assertEquals("temporary",
                 HealthController.databaseKind("jdbc:h2:file:./data/x"));
     }
+
+    @org.junit.jupiter.api.Test
+    void requiresJwtSecretOnRender() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> DatabaseUrlEnvironmentPostProcessor.requireJwtSecretOnRender("true", null));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> DatabaseUrlEnvironmentPostProcessor.requireJwtSecretOnRender("true", "short"));
+        DatabaseUrlEnvironmentPostProcessor.requireJwtSecretOnRender("true", "x".repeat(40));
+        DatabaseUrlEnvironmentPostProcessor.requireJwtSecretOnRender(null, null);
+    }
 }

@@ -23,6 +23,7 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
     public void postProcessEnvironment(ConfigurableEnvironment env, SpringApplication app) {
         String raw = env.getProperty("DATABASE_URL");
         requirePermanentDatabaseOnRender(env.getProperty("RENDER"), raw, env.getProperty("APP_ALLOW_TEMPORARY_DATABASE"));
+        requireJwtSecretOnRender(env.getProperty("RENDER"), env.getProperty("APP_JWT_SECRET"));
         Map<String, Object> props = convert(raw);
         if (!props.isEmpty()) {
             env.getPropertySources().addFirst(new MapPropertySource("databaseUrl", props));
@@ -41,6 +42,17 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
             throw new IllegalStateException("DATABASE_URL is not set. On Render the app's own disk is wiped on every"
                     + " deploy, so accounts, trips and payments would be lost. In Render -> ride-tracker -> Environment,"
                     + " add DATABASE_URL with your Neon connection string (postgresql://...) and redeploy.");
+        }
+    }
+
+    /**
+     * The fallback secret in application.yml is public (it is in the repository), so anyone could
+     * sign their own login tokens with it. On Render a real secret is required.
+     */
+    static void requireJwtSecretOnRender(String render, String jwtSecret) {
+        if ("true".equalsIgnoreCase(render) && (jwtSecret == null || jwtSecret.trim().length() < 32)) {
+            throw new IllegalStateException("APP_JWT_SECRET is not set (or shorter than 32 characters)."
+                    + " In Render -> ride-tracker -> Environment, add APP_JWT_SECRET with a long random value.");
         }
     }
 

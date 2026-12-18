@@ -18,6 +18,9 @@ public class UserSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(UserSeeder.class);
 
+    /** The placeholder password in application.yml, used when APP_PASSWORD is not set. */
+    static final String DEFAULT_PASSWORD = "changeme";
+
     private final AppProperties props;
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
@@ -34,6 +37,11 @@ public class UserSeeder implements ApplicationRunner {
         String username = props.username() == null ? "" : props.username().trim();
         String password = props.password() == null ? "" : props.password();
         if (username.isEmpty() || password.isEmpty()) return;
+        if (DEFAULT_PASSWORD.equals(password)) {
+            // Never create a well-known login like admin / changeme. Use "Create an account" instead.
+            log.warn("APP_PASSWORD is not set, so no starting account was created. Use 'Create an account'.");
+            return;
+        }
         users.findByUsernameKey(AppUser.keyOf(username)).ifPresentOrElse(
                 u -> {
                     if (!encoder.matches(password, u.getPasswordHash())) {
