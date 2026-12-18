@@ -22,9 +22,25 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment env, SpringApplication app) {
         String raw = env.getProperty("DATABASE_URL");
+        requirePermanentDatabaseOnRender(env.getProperty("RENDER"), raw, env.getProperty("APP_ALLOW_TEMPORARY_DATABASE"));
         Map<String, Object> props = convert(raw);
         if (!props.isEmpty()) {
             env.getPropertySources().addFirst(new MapPropertySource("databaseUrl", props));
+        }
+    }
+
+    /**
+     * On Render the server's disk is wiped on every deploy and restart, so a database file there
+     * loses every account, trip and payment. Refuse to start instead of losing data quietly.
+     * (Render keeps the previous deploy running when a new one fails to start.)
+     */
+    static void requirePermanentDatabaseOnRender(String render, String databaseUrl, String allowTemporary) {
+        boolean onRender = "true".equalsIgnoreCase(render);
+        boolean hasDatabase = databaseUrl != null && !databaseUrl.isBlank();
+        if (onRender && !hasDatabase && !"true".equalsIgnoreCase(allowTemporary)) {
+            throw new IllegalStateException("DATABASE_URL is not set. On Render the app's own disk is wiped on every"
+                    + " deploy, so accounts, trips and payments would be lost. In Render -> ride-tracker -> Environment,"
+                    + " add DATABASE_URL with your Neon connection string (postgresql://...) and redeploy.");
         }
     }
 

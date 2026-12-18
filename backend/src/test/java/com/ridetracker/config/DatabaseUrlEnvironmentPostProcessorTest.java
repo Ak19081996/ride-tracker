@@ -29,4 +29,24 @@ class DatabaseUrlEnvironmentPostProcessorTest {
         assertThat(DatabaseUrlEnvironmentPostProcessor.convert("jdbc:h2:mem:x")).isEmpty();
         assertThat(DatabaseUrlEnvironmentPostProcessor.convert(null)).isEmpty();
     }
+
+    @org.junit.jupiter.api.Test
+    void refusesTemporaryDatabaseOnRender() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> DatabaseUrlEnvironmentPostProcessor.requirePermanentDatabaseOnRender("true", null, null));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> DatabaseUrlEnvironmentPostProcessor.requirePermanentDatabaseOnRender("true", "  ", null));
+        // fine: a database is set, not on Render, or explicitly allowed
+        DatabaseUrlEnvironmentPostProcessor.requirePermanentDatabaseOnRender("true", "postgresql://u:p@h/db", null);
+        DatabaseUrlEnvironmentPostProcessor.requirePermanentDatabaseOnRender(null, null, null);
+        DatabaseUrlEnvironmentPostProcessor.requirePermanentDatabaseOnRender("true", null, "true");
+    }
+
+    @org.junit.jupiter.api.Test
+    void healthNamesTheDatabase() {
+        org.junit.jupiter.api.Assertions.assertEquals("postgresql",
+                HealthController.databaseKind("jdbc:postgresql://h/db?sslmode=require"));
+        org.junit.jupiter.api.Assertions.assertEquals("temporary",
+                HealthController.databaseKind("jdbc:h2:file:./data/x"));
+    }
 }

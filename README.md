@@ -79,6 +79,11 @@ Your data lives in a free **Neon** PostgreSQL database, so it isn't lost when th
 4. Click **Deploy Blueprint**. The first build takes about 5–8 minutes.
 5. When it shows **Live**, open the URL, e.g. `https://ride-tracker-xxxx.onrender.com`.
 
+> **`DATABASE_URL` is required on Render.** Render wipes the server's own disk on every deploy, so without
+> it every account, trip and payment would be lost. The app now refuses to start on Render without it
+> (Render then keeps the previous version running), and `/api/health` shows `"database": "postgresql"`
+> when data is being kept.
+
 ### Step 3: Add it to your iPhone
 Open the Render URL in **Safari** → tap **Share** → **Add to Home Screen**.
 
