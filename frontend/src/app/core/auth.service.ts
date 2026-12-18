@@ -12,6 +12,8 @@ interface LoginResponse {
   expiresAt: string;
   /** Missing in sessions saved before roles existed; filled in by refreshRole(). */
   role?: Role;
+  /** The logged-in user's own mobile, from /api/auth/me. */
+  mobile?: string | null;
 }
 
 const STORAGE_KEY = 'ride-tracker.session';
@@ -24,6 +26,7 @@ export class AuthService {
 
   readonly username = computed(() => this.session()?.username ?? '');
   readonly isAdmin = computed(() => this.session()?.role === 'ADMIN');
+  readonly mobile = computed(() => this.session()?.mobile ?? null);
   private roleChecked = false;
   readonly isLoggedIn = computed(() => {
     const s = this.session();
@@ -62,11 +65,11 @@ export class AuthService {
     const s = this.session();
     if (!s || !this.isLoggedIn()) return of(false);
     if (this.roleChecked && !force) return of(this.isAdmin());
-    return this.http.get<{ username: string; role: Role }>(`${environment.apiUrl}/api/auth/me`).pipe(
+    return this.http.get<{ username: string; mobile: string | null; role: Role }>(`${environment.apiUrl}/api/auth/me`).pipe(
       tap((me) => {
         this.roleChecked = true;
         const current = this.session();
-        if (current) this.start({ ...current, username: me.username, role: me.role });
+        if (current) this.start({ ...current, username: me.username, role: me.role, mobile: me.mobile });
       }),
       map((me) => me.role === 'ADMIN'),
       catchError(() => of(false)),

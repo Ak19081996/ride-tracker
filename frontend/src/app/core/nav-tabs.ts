@@ -1,20 +1,19 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from './auth.service';
 
-/** Switches between the pages. Admins also get the Admin tab. */
+/** Switches between the pages. Admins have no tabs: they only see the Users page. */
 @Component({
   selector: 'app-nav-tabs',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="nav-tabs" aria-label="Pages">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>📅</i>Calendar</a>
-      <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
-      <a routerLink="/people" routerLinkActive="active"><i>👥</i>People</a>
-      @if (auth.isAdmin()) {
-        <a routerLink="/admin" routerLinkActive="active"><i>🛡️</i>Admin</a>
-      }
-    </nav>
+    @if (!auth.isAdmin()) {
+      <nav class="nav-tabs" aria-label="Pages">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>📅</i>Calendar</a>
+        <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
+        <a routerLink="/people" routerLinkActive="active"><i>👥</i>People</a>
+      </nav>
+    }
   `,
   styles: `
     .nav-tabs {
@@ -49,7 +48,7 @@ import { AuthService } from './auth.service';
       color: var(--text);
       box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
     }
-    /* Four tabs on a phone: icon above the label */
+    /* On a phone: icon above the label */
     @media (max-width: 480px) {
       a {
         flex-direction: column;
@@ -65,9 +64,12 @@ import { AuthService } from './auth.service';
 })
 export class NavTabs {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   constructor() {
     // Picks up a role change (or a session saved before roles existed).
-    this.auth.refreshRole().subscribe();
+    this.auth.refreshRole().subscribe((admin) => {
+      if (admin) this.router.navigateByUrl('/admin');
+    });
   }
 }

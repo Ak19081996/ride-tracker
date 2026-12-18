@@ -2,7 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService, Role } from '../core/auth.service';
-import { NavTabs } from '../core/nav-tabs';
 import { formatPhone } from '../core/phone';
 import { errorMessage } from '../core/trip.service';
 
@@ -16,10 +15,10 @@ interface AdminUser {
   people: number;
 }
 
-/** Admins only: every account, add users, set passwords, change roles, delete accounts. */
+/** Admins only: every account, add users and set passwords. */
 @Component({
   selector: 'app-admin',
-  imports: [NavTabs],
+  imports: [],
   templateUrl: './admin.html',
   styleUrls: ['../dashboard/dashboard.css', '../people/people.css', './admin.css'],
 })
@@ -43,12 +42,11 @@ export class AdminPage implements OnInit {
   protected readonly newRole = signal<Role>('USER');
   protected readonly addError = signal('');
 
-  // Set password / delete, one account at a time
+  // Set password, one account at a time
   protected readonly pwFor = signal<number | null>(null);
   protected readonly pw = signal('');
   protected readonly pw2 = signal('');
   protected readonly pwError = signal('');
-  protected readonly deleteFor = signal<number | null>(null);
   protected readonly busy = signal(false);
 
   protected readonly shown = computed(() => {
@@ -111,7 +109,6 @@ export class AdminPage implements OnInit {
 
   protected openPassword(u: AdminUser): void {
     this.pwFor.set(u.id);
-    this.deleteFor.set(null);
     this.pw.set('');
     this.pw2.set('');
     this.pwError.set('');
@@ -134,43 +131,6 @@ export class AdminPage implements OnInit {
     });
   }
 
-  protected toggleRole(u: AdminUser): void {
-    const role: Role = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
-    this.busy.set(true);
-    this.error.set('');
-    this.http.put<AdminUser>(`${this.base}/${u.id}/role`, { role }).subscribe({
-      next: (saved) => {
-        this.users.update((list) => sortUsers(list.map((x) => (x.id === saved.id ? saved : x))));
-        this.notice.set(`${saved.username} is now ${saved.role === 'ADMIN' ? 'an admin' : 'a normal user'}.`);
-        this.busy.set(false);
-      },
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.busy.set(false);
-      },
-    });
-  }
-
-  protected remove(u: AdminUser): void {
-    if (this.deleteFor() !== u.id) {
-      this.deleteFor.set(u.id);
-      this.pwFor.set(null);
-      return;
-    }
-    this.busy.set(true);
-    this.http.delete<void>(`${this.base}/${u.id}`).subscribe({
-      next: () => {
-        this.users.update((list) => list.filter((x) => x.id !== u.id));
-        this.deleteFor.set(null);
-        this.notice.set(`Deleted ${u.username}.`);
-        this.busy.set(false);
-      },
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.busy.set(false);
-      },
-    });
-  }
 }
 
 function sortUsers(list: AdminUser[]): AdminUser[] {
