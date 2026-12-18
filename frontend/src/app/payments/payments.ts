@@ -3,6 +3,7 @@ import { AuthService } from '../core/auth.service';
 import { NavTabs } from '../core/nav-tabs';
 import { prettyDate } from '../core/dates';
 import { RiderRef, Trip, TripSlot, tripCount } from '../core/models';
+import { PayState, payState, rideTaken } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 
@@ -50,14 +51,10 @@ export class PaymentsPage implements OnInit {
   protected readonly saving = signal<Set<string>>(new Set());
 
   protected readonly totals = computed(() => {
-    let due = 0;
-    let paid = 0;
-    let quickRide = 0;
-    for (const t of this.trips()) {
-      quickRide += t.quickRide ?? 0;
-      for (const r of t.riders) r.paid ? paid++ : due++;
-    }
-    return { due, paid, quickRide, trips: this.trips().length };
+    const now = new Date();
+    const count: Record<PayState, number> = { due: 0, paid: 0, upcoming: 0 };
+    for (const t of this.trips()) for (const r of t.riders) count[payState(t, r, now)]++;
+    return { ...count, trips: this.trips().length };
   });
 
   protected readonly months = computed<MonthGroup[]>(() => {
@@ -105,7 +102,16 @@ export class PaymentsPage implements OnInit {
   }
 
   private captureDue(): void {
-    this.dueIds.set(new Set(this.trips().filter((t) => t.riders.some((r) => !r.paid)).map((t) => t.id)));
+    // "Need to pay" = rides already taken with someone not paid.
+    const now = new Date();
+    this.dueIds.set(
+      new Set(this.trips().filter((t) => rideTaken(t, now) && t.riders.some((r) => !r.paid)).map((t) => t.id)),
+    );
+  }
+
+  /** Colour of a rider's button: red not paid, green paid, yellow upcoming. */
+  protected state(trip: Trip, rider: RiderRef): PayState {
+    return payState(trip, rider);
   }
 
   protected savingKey(trip: Trip, rider: RiderRef): string {

@@ -17,7 +17,13 @@ public final class TripDtos {
     /** A person on a trip. Phone is optional; when given it is saved for that person. */
     public record RiderInput(
             @Size(max = 80) String name,
-            @Size(max = 25) String phone) {
+            @Size(max = 25) String phone,
+            /** Also keep this person in the People list. Missing means yes. */
+            Boolean save) {
+
+        public RiderInput(String name, String phone) {
+            this(name, phone, null);
+        }
 
         /** Also accept a plain name, as older clients sent: "riders": ["Arun"]. */
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
@@ -27,8 +33,9 @@ public final class TripDtos {
 
         @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
         public static RiderInput of(@com.fasterxml.jackson.annotation.JsonProperty("name") String name,
-                                    @com.fasterxml.jackson.annotation.JsonProperty("phone") String phone) {
-            return new RiderInput(name, phone);
+                                    @com.fasterxml.jackson.annotation.JsonProperty("phone") String phone,
+                                    @com.fasterxml.jackson.annotation.JsonProperty("save") Boolean save) {
+            return new RiderInput(name, phone, save);
         }
     }
 

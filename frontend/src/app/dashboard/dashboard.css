@@ -68,3 +68,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 2px 8px;
+  font-size: 13px;
+}
+.legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+.dot.pay-due { background: var(--pay-due); }
+.dot.pay-paid { background: var(--pay-paid); }
+.dot.pay-upcoming { background: #eab308; }
+.dot.pay-qr { background: #94a3b8; }

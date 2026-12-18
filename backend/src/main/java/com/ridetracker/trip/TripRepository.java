@@ -15,4 +15,8 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     Optional<Trip> findByOwnerIdAndDateAndSlot(Long ownerId, LocalDate date, TripSlot slot);
 
     Optional<Trip> findByIdAndOwnerId(Long id, Long ownerId);
+
+    /** Whether any trip names this person. */
+    @org.springframework.data.jpa.repository.Query("select count(t) > 0 from Trip t join t.riders r where r.id = :riderId")
+    boolean isRiderOnAnyTrip(@org.springframework.data.repository.query.Param("riderId") Long riderId);
 }

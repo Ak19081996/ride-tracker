@@ -11,7 +11,10 @@ import jakarta.persistence.UniqueConstraint;
 import com.ridetracker.user.AppUser;
 import jakarta.persistence.Table;
 
-/** A person who has joined at least one of a user's rides. Each user has their own list. */
+/**
+ * A person the user has saved or who has joined one of their rides. Each user has their own list.
+ * Hidden people were removed from the People list but are kept because past trips still name them.
+ */
 @Entity
 @Table(name = "person", uniqueConstraints = @UniqueConstraint(columnNames = {"owner_id", "name_key"}))
 public class Rider {
@@ -30,6 +33,11 @@ public class Rider {
     /** Optional contact number, e.g. "+91 98470 12345". */
     @Column(length = 20)
     private String phone;
+
+    /** Removed from the People list (kept only for past trips), or added to a trip without saving. */
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean hidden;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "owner_id", nullable = false)
@@ -52,4 +60,10 @@ public class Rider {
     public String getNameKey() { return nameKey; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+    public void setName(String name) {
+        this.name = name;
+        this.nameKey = keyOf(name);
+    }
+    public boolean isHidden() { return hidden; }
+    public void setHidden(boolean hidden) { this.hidden = hidden; }
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Observable, defer } from 'rxjs';
+import { Observable, defer, throwError } from 'rxjs';
 import { Rider, RiderRef, Trip, TripRequest, TripSlot } from './models';
 import { normalizePhone } from './phone';
 import { FriendlyError, TripService } from './trip.service';
@@ -118,6 +118,19 @@ export class ClaudeDbTripService extends TripService {
       await timed(ref.set({ ...snap.data(), paid: [...set] }));
       return { ...trip, riders: trip.riders.map((r) => ({ ...r, paid: set.has(r.name.toLowerCase()) })) };
     });
+  }
+
+  // The claude.ai copy has no People page; people come from past trips.
+  addPerson(): Observable<Rider> {
+    return throwError(() => new FriendlyError('Saving people is available in the full app only.'));
+  }
+
+  updatePerson(): Observable<Rider> {
+    return throwError(() => new FriendlyError('Editing people is available in the full app only.'));
+  }
+
+  deletePerson(): Observable<void> {
+    return throwError(() => new FriendlyError('Removing people is available in the full app only.'));
   }
 
   /** Everyone who has ridden, taken from saved trips (for name suggestions). */

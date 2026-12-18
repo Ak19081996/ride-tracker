@@ -1,0 +1,127 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <div class="who">
+    <span class="user">{{ auth.username() }}</span>
+    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+  </div>
+</header>
+<app-nav-tabs />
+
+<main class="page">
+  <section class="add-card">
+    <h2>+ Add a person</h2>
+    <div class="two">
+      <div>
+        <label for="new-name">Name</label>
+        <input
+          id="new-name"
+          placeholder="e.g. Anjali"
+          autocomplete="off"
+          autocapitalize="words"
+          [value]="newName()"
+          (input)="newName.set($any($event.target).value); addError.set(''); added.set('')"
+          (keydown)="onAddKey($event)"
+        />
+      </div>
+      <div>
+        <label for="new-phone">Phone (optional)</label>
+        <input
+          id="new-phone"
+          type="tel"
+          inputmode="tel"
+          placeholder="98470 12345"
+          autocomplete="off"
+          [value]="newPhone()"
+          (input)="newPhone.set($any($event.target).value); addError.set(''); added.set('')"
+          (keydown)="onAddKey($event)"
+        />
+      </div>
+    </div>
+    @if (addError()) {
+      <p class="error" role="alert">{{ addError() }}</p>
+    } @else if (added()) {
+      <p class="ok" role="status">{{ added() }}</p>
+    }
+    <button class="btn primary" type="button" [disabled]="adding()" (click)="add()">
+      {{ adding() ? 'Saving…' : 'Save person' }}
+    </button>
+  </section>
+
+  <input
+    class="search"
+    type="search"
+    placeholder="🔍 Search people"
+    aria-label="Search people"
+    [value]="search()"
+    (input)="search.set($any($event.target).value)"
+  />
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="hint">Loading people…</p>
+  } @else if (!people().length) {
+    <p class="empty">No one saved yet. Add someone above, or they're added when you save a trip.</p>
+  } @else if (!shown().length) {
+    <p class="empty">No one matches “{{ search() }}”.</p>
+  } @else {
+    <section class="list">
+      @for (p of shown(); track p.id) {
+        @if (editingId() === p.id) {
+          <div class="editing">
+            <div class="two">
+              <div>
+                <label [for]="'edit-name-' + p.id">Name</label>
+                <input [id]="'edit-name-' + p.id" autocapitalize="words" [value]="editName()" (input)="editName.set($any($event.target).value); editError.set('')" />
+              </div>
+              <div>
+                <label [for]="'edit-phone-' + p.id">Phone</label>
+                <input [id]="'edit-phone-' + p.id" type="tel" inputmode="tel" placeholder="Phone (optional)" [value]="editPhone()" (input)="editPhone.set($any($event.target).value); editError.set('')" />
+              </div>
+            </div>
+            @if (editError()) {
+              <p class="error" role="alert">{{ editError() }}</p>
+            }
+            <div class="edit-actions">
+              <button type="button" class="link-danger" [disabled]="busy()" (click)="remove(p)">
+                {{ confirmDelete() ? 'Tap again to delete' : 'Delete' }}
+              </button>
+              <span>
+                <button type="button" class="link" (click)="cancelEdit()">Cancel</button>
+                <button type="button" class="btn primary small-btn" [disabled]="busy()" (click)="saveEdit(p)">Save</button>
+              </span>
+            </div>
+            @if (confirmDelete()) {
+              <p class="muted small">{{ p.name }} will be removed from this list. Past trips keep their name.</p>
+            }
+          </div>
+        } @else {
+          <div class="person">
+            <div class="avatar" aria-hidden="true">{{ initial(p) }}</div>
+            <div class="pinfo">
+              <b>{{ p.name }}</b>
+              <span>
+                @if (p.phone) {
+                  <a [href]="'tel:' + p.phone">{{ formatPhone(p.phone) }}</a>
+                } @else {
+                  No phone
+                }
+                · {{ statsFor(p).rides ? statsFor(p).rides + (statsFor(p).rides === 1 ? ' ride' : ' rides') : 'no rides yet' }}
+              </span>
+            </div>
+            @if (statsFor(p).due) {
+              <span class="owe due">{{ statsFor(p).due }} to pay</span>
+            } @else if (statsFor(p).upcoming) {
+              <span class="owe upcoming">{{ statsFor(p).upcoming }} upcoming</span>
+            } @else if (statsFor(p).rides) {
+              <span class="owe paid">All paid</span>
+            }
+            <button type="button" class="icon" [attr.aria-label]="'Edit ' + p.name" (click)="startEdit(p)">✎</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</main>

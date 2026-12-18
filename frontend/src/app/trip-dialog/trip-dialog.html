@@ -83,26 +83,47 @@
         </div>
       </div>
     } @else {
-      <label for="name-input">Who joined on WhatsApp?</label>
-      <div class="chip-box" (click)="nameInput.focus()">
-        @for (r of riders(); track r.name) {
-          <span class="chip">
-            <button type="button" class="chip-body" [attr.aria-label]="'Edit ' + r.name" (click)="editRider(r); $event.stopPropagation()">
-              <span class="chip-name">{{ r.name }}</span>
-              @if (r.phone) {
-                <span class="chip-phone">{{ formatPhone(r.phone) }}</span>
+      <span class="label">Saved people <span class="muted light">(tap to add or remove)</span></span>
+      @if (knownCount() > 6) {
+        <input
+          class="people-search"
+          type="search"
+          placeholder="🔍 Search saved people"
+          aria-label="Search saved people"
+          [value]="peopleSearch()"
+          (input)="peopleSearch.set($any($event.target).value)"
+        />
+      }
+      @if (pickList().length) {
+        <div class="pick-list">
+          @for (p of pickList(); track p.name) {
+            <button
+              type="button"
+              class="pick"
+              [class.on]="p.selected"
+              [attr.aria-pressed]="p.selected"
+              (click)="togglePick(p.name)"
+            >
+              {{ p.selected ? '✓' : '+' }} {{ p.name }}
+              @if (p.phone) {
+                <span class="pick-phone">{{ formatPhone(p.phone) }}</span>
               }
             </button>
-            <button type="button" class="chip-x" [attr.aria-label]="'Remove ' + r.name" (click)="removeRider(r); $event.stopPropagation()">
-              ✕
-            </button>
-          </span>
-        }
+          }
+        </div>
+      } @else {
+        <p class="muted small">
+          {{ peopleSearch().trim() ? 'No saved person matches.' : 'No saved people yet. Add someone new below.' }}
+        </p>
+      }
+
+      <div class="or">or add someone new</div>
+      <div class="new-row">
         <input
           #nameInput
           id="name-input"
-          class="chip-input"
-          placeholder="Type a name"
+          placeholder="Name"
+          aria-label="New person's name"
           autocomplete="off"
           autocapitalize="words"
           enterkeyhint="next"
@@ -110,9 +131,6 @@
           (input)="typed.set($any($event.target).value)"
           (keydown)="onKeydown($event)"
         />
-      </div>
-
-      <div class="phone-row">
         <input
           id="phone-input"
           type="tel"
@@ -120,30 +138,18 @@
           autocomplete="off"
           enterkeyhint="done"
           aria-label="Phone number (optional)"
-          [placeholder]="savedPhoneHint() ? 'Saved: ' + savedPhoneHint() : 'Phone (optional)'"
+          [placeholder]="savedPhoneHint() ? savedPhoneHint() : 'Phone'"
           [value]="typedPhone()"
           (input)="typedPhone.set($any($event.target).value)"
           (keydown)="onPhoneKeydown($event)"
         />
         <button type="button" class="add-person" [disabled]="!typed().trim()" (click)="addTyped()">Add</button>
       </div>
-      <div class="muted small">Remember to collect from these riders. Tap a name to change it or its phone number.</div>
-
-      @if (suggestions().length) {
-        <div class="suggest">
-          <span class="muted small">{{ typed().trim() ? 'Matches' : 'Past riders' }}</span>
-          <div class="suggest-list">
-            @for (s of suggestions(); track s.name) {
-              <button type="button" class="suggest-item" (click)="pick(s)">
-                + {{ s.name }}
-                @if (s.phone) {
-                  <span class="suggest-phone">{{ formatPhone(s.phone) }}</span>
-                }
-              </button>
-            }
-          </div>
-        </div>
-      }
+      <label class="check">
+        <input type="checkbox" [checked]="saveNew()" (change)="saveNew.set($any($event.target).checked)" />
+        Also save to People
+      </label>
+      <div class="muted small">Remember to collect from WhatsApp riders.</div>
     }
 
     @if (whoSummary()) {

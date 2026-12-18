@@ -41,6 +41,9 @@ export class TripDialog implements OnInit {
   /** People who joined on WhatsApp, each with an optional phone. */
   protected readonly riders = signal<RiderRef[]>([]);
   protected readonly typed = signal('');
+  /** Keep a newly typed person in the People list. */
+  protected readonly saveNew = signal(true);
+  protected readonly peopleSearch = signal('');
   protected readonly typedPhone = signal('');
   /** The trip being edited (null = new trip). */
   protected readonly editing = signal<Trip | null>(null);
@@ -60,13 +63,23 @@ export class TripDialog implements OnInit {
 
   protected readonly prettyDate = computed(() => (this.date() ? prettyDate(this.date()) : ''));
 
-  protected readonly suggestions = computed(() => {
-    const q = this.typed().trim().toLowerCase();
+  protected readonly knownCount = computed(() => this.knownRiders().length);
+
+  /**
+   * The tap-to-pick list: people on this trip who aren't saved come first (selected),
+   * then every saved person, selected if on the trip.
+   */
+  protected readonly pickList = computed(() => {
+    const q = this.peopleSearch().trim().toLowerCase();
     const chosen = new Set(this.riders().map((r) => r.name.toLowerCase()));
-    return this.knownRiders()
-      .filter((r) => !chosen.has(r.name.toLowerCase()))
-      .filter((r) => !q || r.name.toLowerCase().includes(q))
-      .slice(0, q ? 6 : 8);
+    const known = new Set(this.knownRiders().map((r) => r.name.toLowerCase()));
+    const extra = this.riders()
+      .filter((r) => !known.has(r.name.toLowerCase()))
+      .map((r) => ({ name: r.name, phone: r.phone ?? null, selected: true }));
+    const saved = this.knownRiders()
+      .filter((r) => !q || r.name.toLowerCase().includes(q) || chosen.has(r.name.toLowerCase()))
+      .map((r) => ({ name: r.name, phone: r.phone ?? null, selected: chosen.has(r.name.toLowerCase()) }));
+    return [...extra, ...saved];
   });
 
   /** The saved phone of the person whose name is being typed, shown as a hint. */
@@ -131,51 +144,47 @@ export class TripDialog implements OnInit {
       return false;
     }
     // A phone typed alongside several comma-separated names goes with the last one.
-    parts.forEach((p, i) => this.addRider(p, i === parts.length - 1 ? phone : null));
+    parts.forEach((p, i) => this.addRider(p, i === parts.length - 1 ? phone : null, this.saveNew()));
     this.typed.set('');
     this.typedPhone.set('');
     return true;
   }
 
-  private addRider(raw: string, phone: string | null): void {
+  private addRider(raw: string, phone: string | null, save?: boolean): void {
     const name = raw.trim().replace(/\s+/g, ' ');
     if (!name) return;
     const known = this.findKnown(name);
     const existing = this.riders().find((r) => r.name.toLowerCase() === name.toLowerCase());
     if (existing) {
-      if (phone) this.riders.update((list) => list.map((r) => (r === existing ? { ...r, phone } : r)));
+      if (phone || save) {
+        this.riders.update((list) =>
+          list.map((r) => (r === existing ? { ...r, phone: phone ?? r.phone, save: save || r.save } : r)),
+        );
+      }
       return;
     }
-    // Use the saved spelling and phone if this person has ridden before.
-    this.riders.update((list) => [...list, { name: known?.name ?? name, phone: phone ?? known?.phone ?? null }]);
+    // Use the saved spelling and phone if this person is already saved.
+    const rider: RiderRef = { name: known?.name ?? name, phone: phone ?? known?.phone ?? null };
+    if (!known && save !== undefined) rider.save = save;
+    this.riders.update((list) => [...list, rider]);
     this.error.set('');
   }
 
-  protected pick(rider: Rider): void {
-    this.addRider(rider.name, null);
-    this.typed.set('');
-    this.nameInput()?.nativeElement.focus();
-  }
-
-  protected removeRider(rider: RiderRef): void {
-    this.riders.update((list) => list.filter((r) => r !== rider));
-  }
-
-  /** Tapping a chip puts it back in the inputs to change the name or phone. */
-  protected editRider(rider: RiderRef): void {
-    if (this.typed().trim() && !this.addTyped()) return;
-    this.removeRider(rider);
-    this.typed.set(rider.name);
-    this.typedPhone.set(rider.phone ? formatPhone(rider.phone) : '');
-    this.nameInput()?.nativeElement.focus();
+  /** Tap a person to add them to the trip, tap again to take them off. */
+  protected togglePick(name: string): void {
+    const key = name.toLowerCase();
+    if (this.riders().some((r) => r.name.toLowerCase() === key)) {
+      this.riders.update((list) => list.filter((r) => r.name.toLowerCase() !== key));
+    } else {
+      this.addRider(name, null);
+    }
+    this.error.set('');
   }
 
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' || event.key === ',') {
       event.preventDefault();
       this.addTyped();
-    } else if (event.key === 'Backspace' && !this.typed() && this.riders().length) {
-      this.riders.update((list) => list.slice(0, -1));
     }
   }
 
@@ -291,7 +300,7 @@ export class TripDialog implements OnInit {
     this.quickRide.set(this.quickRideIsDefault ? trip.quickRide : Math.max(trip.quickRide, this.quickRide()));
     this.quickRideIsDefault = false;
     if (trip.riders.length && !trip.quickRide && !this.quickRide()) this.joinVia.set('WHATSAPP');
-    typedRiders.forEach((r) => this.addRider(r.name, r.phone ?? null));
+    typedRiders.forEach((r) => this.addRider(r.name, r.phone ?? null, r.save));
     const label = trip.slot === 'MORNING' ? 'A morning' : 'An evening';
     this.notice.set(`${label} trip is already saved for this day. You're editing it.`);
   }

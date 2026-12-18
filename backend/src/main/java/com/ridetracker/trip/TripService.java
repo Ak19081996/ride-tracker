@@ -121,16 +121,21 @@ public class TripService {
             String clean = in.name().trim().replaceAll("\\s+", " ");
             if (clean.isEmpty()) continue;
             String phone = Phones.normalize(in.phone(), clean);
-            unique.merge(Rider.keyOf(clean), new RiderInput(clean, phone),
-                    (first, dup) -> first.phone() != null ? first : new RiderInput(first.name(), dup.phone()));
+            unique.merge(Rider.keyOf(clean), new RiderInput(clean, phone, in.save()),
+                    (first, dup) -> first.phone() != null ? first : new RiderInput(first.name(), dup.phone(), first.save()));
         }
         if (unique.isEmpty() && req.quickRideOrZero() == 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add at least one person");
         }
         return unique.entrySet().stream().map(e -> {
             RiderInput in = e.getValue();
-            Rider rider = riders.findByOwnerIdAndNameKey(owner.getId(), e.getKey())
-                    .orElseGet(() -> riders.save(new Rider(owner, in.name())));
+            boolean save = !Boolean.FALSE.equals(in.save());
+            Rider rider = riders.findByOwnerIdAndNameKey(owner.getId(), e.getKey()).orElseGet(() -> {
+                Rider created = new Rider(owner, in.name());
+                created.setHidden(!save); // added to this trip only, not to the People list
+                return riders.save(created);
+            });
+            if (save && Boolean.TRUE.equals(in.save())) rider.setHidden(false);
             if (in.phone() != null) rider.setPhone(in.phone());
             return rider;
         }).toList();

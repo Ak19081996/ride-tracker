@@ -16,6 +16,8 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 - **Each account sees only its own trips and riders.**
 - **Quick Ride or WhatsApp**: a new trip starts as one Quick Ride rider, so most trips are just Save. Quick Ride riders pay in the Quick Ride app, so only a count is kept (no name or phone). Riders who joined on WhatsApp are added by name, with an optional phone, so you remember to collect from them.
 - **Payments page**: every trip, newest first, grouped by date with Morning and Evening and how many rode. Each WhatsApp rider has a button: tap **Need to pay** to mark them **Paid**, tap again to undo. Quick Ride riders show only as a count. Filter to **Need to pay** to see who still owes.
+- **Payment colours** on the calendar, the Payments page and the People page: red = ride taken, not paid; green = paid; yellow = ride not taken yet (a morning ride counts as taken from 10 AM, an evening ride from 7 PM); grey = Quick Ride.
+- **People page**: save names and phone numbers, search, edit, or remove someone (past trips keep their name). Shows each person's rides and how many they still owe. In Add Trip → WhatsApp, tap saved people to add them, or add someone new (with "Also save to People").
 - The `APP_USERNAME` / `APP_PASSWORD` account is created on startup if it's missing, and its password is updated if you change `APP_PASSWORD`.
 - **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
@@ -114,11 +116,14 @@ All endpoints except login and register need `Authorization: Bearer <token>`.
 | POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt, username }` |
 | POST | `/api/auth/register` | `{ "mobile", "username", "password", "confirmPassword" }` → `201` with `{ token, expiresAt, username }`; `409` if the username is taken |
 | GET | `/api/trips?from=2026-12-01&to=2026-12-31` | List trips in a date range |
-| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "quickRide": 1, "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }`. `quickRide` (0–20) counts Quick Ride riders; `riders` are the WhatsApp riders. A trip needs at least one of either. Plain names like `"riders": ["Arun"]` also work |
+| POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "quickRide": 1, "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }`. `quickRide` (0–20) counts Quick Ride riders; `riders` are the WhatsApp riders. A trip needs at least one of either. Plain names like `"riders": ["Arun"]` also work. A rider can carry `"save": false` to leave them out of the People list |
 | PUT | `/api/trips/{id}` | same as POST |
 | DELETE | `/api/trips/{id}` | |
 | PUT | `/api/trips/{id}/paid` | `{ "name": "Arun", "paid": true }`: mark a WhatsApp rider on that trip as paid (or `false` for need to pay). Trips include `paid` for each rider |
-| GET | `/api/riders` | Everyone who has ridden, with saved phone numbers (for suggestions) |
+| GET | `/api/riders` | Saved people (the People list), A to Z |
+| POST | `/api/riders` | `{ "name", "phone" }`: save a person (`409` if the name is already saved) |
+| PUT | `/api/riders/{id}` | `{ "name", "phone" }`: rename or change the phone (the new name shows on past trips) |
+| DELETE | `/api/riders/{id}` | Remove from the People list; past trips keep the name |
 
 ## Tests
 

@@ -14,7 +14,12 @@ export abstract class TripService {
   abstract delete(id: Trip['id']): Observable<void>;
   /** Marks a named (WhatsApp) rider on a trip as paid or not paid. */
   abstract setPaid(id: Trip['id'], name: string, paid: boolean): Observable<Trip>;
+  /** Saved people (the People list), A to Z. */
   abstract riders(): Observable<Rider[]>;
+  abstract addPerson(name: string, phone: string | null): Observable<Rider>;
+  abstract updatePerson(id: Rider['id'], name: string, phone: string | null): Observable<Rider>;
+  /** Removes someone from the People list; past trips keep their name. */
+  abstract deletePerson(id: Rider['id']): Observable<void>;
 }
 
 /** An error whose message is already fit to show the user. */

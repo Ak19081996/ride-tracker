@@ -13,13 +13,13 @@
       <strong>{{ totals().due }}</strong>
       <span>Need to pay</span>
     </div>
+    <div class="total upcoming">
+      <strong>{{ totals().upcoming }}</strong>
+      <span>Upcoming</span>
+    </div>
     <div class="total paid">
       <strong>{{ totals().paid }}</strong>
       <span>Paid</span>
-    </div>
-    <div class="total">
-      <strong>{{ totals().trips }}</strong>
-      <span>Trips</span>
     </div>
   </section>
 
@@ -70,11 +70,12 @@
                   type="button"
                   class="pay"
                   [class.paid]="r.paid"
+                  [class.upcoming]="state(trip, r) === 'upcoming'"
                   [attr.aria-pressed]="!!r.paid"
                   [attr.aria-label]="r.name + (r.paid ? ' has paid. Tap to mark as need to pay' : ' needs to pay. Tap to mark as paid')"
                   (click)="toggle(trip, r)"
                 >
-                  {{ r.paid ? '✓ Paid' : 'Need to pay' }}
+                  {{ r.paid ? '✓ Paid' : state(trip, r) === 'upcoming' ? 'Not paid yet' : 'Need to pay' }}
                 </button>
               </div>
             }
@@ -85,6 +86,6 @@
   }
 
   @if (!loading() && totals().trips) {
-    <p class="hint">Tap “Need to pay” when someone pays. Tap again to undo. Quick Ride riders pay in the app.</p>
+    <p class="hint">Tap “Need to pay” (red) or “Not paid yet” (yellow, ride not taken yet) when someone pays. Tap again to undo. Quick Ride riders pay in the app.</p>
   }
 </main>

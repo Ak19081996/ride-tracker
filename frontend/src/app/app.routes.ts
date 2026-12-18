@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./register/register').then((m) => m.RegisterPage),
   },
   {
+    path: 'people',
+    canActivate: [authGuard],
+    loadComponent: () => import('./people/people').then((m) => m.PeoplePage),
+  },
+  {
     path: 'payments',
     canActivate: [authGuard],
     loadComponent: () => import('./payments/payments').then((m) => m.PaymentsPage),

@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-/** Switches between the Calendar and Payments pages. */
+/** Switches between the Calendar, Payments and People pages. */
 @Component({
   selector: 'app-nav-tabs',
   imports: [RouterLink, RouterLinkActive],
@@ -9,6 +9,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     <nav class="nav-tabs" aria-label="Pages">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">📅 Calendar</a>
       <a routerLink="/payments" routerLinkActive="active">💰 Payments</a>
+      <a routerLink="/people" routerLinkActive="active">👥 People</a>
     </nav>
   `,
   styles: `
@@ -24,11 +25,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
     a {
       flex: 1;
-      padding: 9px 8px;
+      padding: 9px 2px;
       border-radius: 9px;
       text-align: center;
       font-weight: 600;
-      font-size: 15px;
+      font-size: 14px;
+      white-space: nowrap;
       color: var(--muted);
       text-decoration: none;
     }

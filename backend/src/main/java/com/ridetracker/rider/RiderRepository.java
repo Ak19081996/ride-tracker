@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface RiderRepository extends JpaRepository<Rider, Long> {
     Optional<Rider> findByOwnerIdAndNameKey(Long ownerId, String nameKey);
-    List<Rider> findAllByOwnerIdOrderByNameKeyAsc(Long ownerId);
+    List<Rider> findAllByOwnerIdAndHiddenFalseOrderByNameKeyAsc(Long ownerId);
+    Optional<Rider> findByIdAndOwnerId(Long id, Long ownerId);
 }

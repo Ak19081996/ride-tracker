@@ -34,4 +34,16 @@ export class HttpTripService extends TripService {
   riders(): Observable<Rider[]> {
     return this.http.get<Rider[]>(`${this.base}/riders`);
   }
+
+  addPerson(name: string, phone: string | null): Observable<Rider> {
+    return this.http.post<Rider>(`${this.base}/riders`, { name, phone });
+  }
+
+  updatePerson(id: Rider['id'], name: string, phone: string | null): Observable<Rider> {
+    return this.http.put<Rider>(`${this.base}/riders/${id}`, { name, phone });
+  }
+
+  deletePerson(id: Rider['id']): Observable<void> {
+    return this.http.delete<void>(`${this.base}/riders/${id}`);
+  }
 }

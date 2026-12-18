@@ -21,10 +21,13 @@
   color: var(--muted);
 }
 .total.due strong {
-  color: #b45309;
+  color: var(--pay-due);
+}
+.total.upcoming strong {
+  color: var(--pay-upcoming);
 }
 .total.paid strong {
-  color: #15803d;
+  color: var(--pay-paid);
 }
 .filter {
   display: flex;
@@ -125,18 +128,23 @@
   flex: none;
   min-width: 112px;
   padding: 8px 12px;
-  border: 1px solid #f59e0b;
+  border: 1px solid #f87171;
   border-radius: 999px;
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--pay-due-soft);
+  color: var(--pay-due);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
 }
+.pay.upcoming {
+  border-color: #eab308;
+  background: var(--pay-upcoming-soft);
+  color: var(--pay-upcoming);
+}
 .pay.paid {
   border-color: #22c55e;
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--pay-paid-soft);
+  color: var(--pay-paid);
 }
 .empty {
   margin: 32px 0;

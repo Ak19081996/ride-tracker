@@ -13,6 +13,13 @@
   --evening: #6366f1;
   --evening-soft: #e0e7ff;
   --danger: #dc2626;
+  /* payment colours: red not paid, green paid, yellow upcoming */
+  --pay-due: #dc2626;
+  --pay-due-soft: #fee2e2;
+  --pay-paid: #16a34a;
+  --pay-paid-soft: #dcfce7;
+  --pay-upcoming: #a16207;
+  --pay-upcoming-soft: #fef9c3;
   --shadow: 0 6px 24px rgb(15 23 42 / 8%);
   color-scheme: light;
 }
@@ -169,6 +176,45 @@ input:focus {
   font-weight: 700;
 }
 
+/* Riders coloured by payment */
+.fc .nm {
+  display: inline-block;
+  max-width: 100%;
+  margin: 1px 2px 0 0;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.fc .pay-due { background: var(--pay-due-soft); color: var(--pay-due); }
+.fc .pay-paid { background: var(--pay-paid-soft); color: var(--pay-paid); }
+.fc .pay-upcoming { background: var(--pay-upcoming-soft); color: var(--pay-upcoming); }
+.fc .pay-qr { background: rgb(255 255 255 / 65%); color: var(--muted); font-weight: 600; }
+.fc .ev-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.fc .ev-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc .ev-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11px;
+}
+
 @media (max-width: 640px) {
   .fc .fc-header-toolbar {
     flex-wrap: wrap;
@@ -198,6 +244,10 @@ input:focus {
     line-height: 1.25;
     padding: 1px 2px;
     white-space: normal;
+  }
+  .fc .fc-daygrid-event .nm {
+    display: block;
+    margin-right: 0;
   }
   .fc .ev-names {
     display: -webkit-box;

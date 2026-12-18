@@ -6,6 +6,8 @@ export interface RiderRef {
   phone?: string | null;
   /** Whether this rider has paid for this trip (named riders only; Quick Ride pays in the app). */
   paid?: boolean;
+  /** When adding to a trip: also keep this person in the People list (default yes). */
+  save?: boolean;
 }
 
 export interface Trip {

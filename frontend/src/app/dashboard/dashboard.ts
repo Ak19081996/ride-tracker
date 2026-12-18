@@ -14,6 +14,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
 import { addDays, toIsoDate } from '../core/dates';
 import { Trip, TripSlot, tripCount, tripPeople } from '../core/models';
+import { PAY_LABEL, payState } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
@@ -107,17 +108,28 @@ export class DashboardPage {
   private renderEvent(arg: EventContentArg) {
     const trip = arg.event.extendedProps['trip'] as Trip;
     const s = SLOT_TIMES[trip.slot];
-    const names = tripPeople(trip).join(', ');
-    // Day view has room for phone numbers.
-    const withPhones = trip.riders
-      .map((r) => escapeHtml(r.name) + (r.phone ? ` <span class="ev-phone">${escapeHtml(formatPhone(r.phone))}</span>` : ''))
-      .concat(trip.quickRide > 0 ? [`<span class="ev-qr">🚗 ${escapeHtml(tripPeople({ riders: [], quickRide: trip.quickRide })[0])}</span>`] : [])
-      .join('<br>');
+    const now = new Date();
+    const qr = trip.quickRide > 0 ? trip.quickRide : 0;
+    const qrLabel = qr === 1 ? 'Quick Ride' : `Quick Ride ×${qr}`;
+    // Each WhatsApp rider coloured by payment: red not paid, green paid, yellow upcoming. Quick Ride grey.
+    const pills = trip.riders
+      .map((r) => `<span class="nm pay-${payState(trip, r, now)}">${escapeHtml(r.name)}</span>`)
+      .concat(qr ? [`<span class="nm pay-qr">${qr === 1 ? 'QR' : `QR×${qr}`}</span>`] : [])
+      .join('');
+    // Day view has room for phone numbers and a status label.
+    const rows = trip.riders
+      .map((r) => {
+        const state = payState(trip, r, now);
+        const phone = r.phone ? ` <span class="ev-phone">${escapeHtml(formatPhone(r.phone))}</span>` : '';
+        return `<div class="ev-row pay-${state}"><span class="ev-row-name">${escapeHtml(r.name)}${phone}</span><span class="ev-tag">${PAY_LABEL[state]}</span></div>`;
+      })
+      .concat(qr ? [`<div class="ev-row pay-qr"><span class="ev-row-name">🚗 ${qrLabel}</span><span class="ev-tag">In app</span></div>`] : [])
+      .join('');
     const viewType = arg.view.type;
     const html =
       viewType === 'dayGridMonth'
-        ? `<div class="ev"><span class="ev-icon">${s.icon}</span><span class="ev-names">${escapeHtml(names)}</span></div>`
-        : `<div class="ev ev-block"><div class="ev-title">${s.icon} <span class="ev-label">${s.label} · </span>${tripCount(trip)}</div><div class="ev-names">${viewType === 'timeGridDay' ? withPhones : escapeHtml(names)}</div></div>`;
+        ? `<div class="ev"><span class="ev-icon">${s.icon}</span><span class="ev-names">${pills}</span></div>`
+        : `<div class="ev ev-block"><div class="ev-title">${s.icon} <span class="ev-label">${s.label} · </span>${tripCount(trip)}</div><div class="ev-names">${viewType === 'timeGridDay' ? rows : pills}</div></div>`;
     return { html };
   }
 
