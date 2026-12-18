@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ride Tracker – mockups: payment colours and People page</title>
+<style>
+  :root {
+    --bg: #f3f5f9; --surface: #fff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0; --border-strong: #cbd5e1;
+    --brand: #2563eb; --brand-strong: #1d4ed8; --brand-soft: #dbeafe;
+    --morning: #f59e0b; --morning-soft: #fef3c7; --evening: #6366f1; --evening-soft: #e0e7ff;
+    --red: #dc2626; --red-soft: #fee2e2; --green: #16a34a; --green-soft: #dcfce7; --yellow: #ca8a04; --yellow-soft: #fef9c3;
+    --grey-soft: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #e5e7eb; font-family: -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif; color: var(--text); }
+  .board { display: flex; gap: 28px; align-items: flex-start; }
+  .screen-wrap { width: 390px; }
+  .caption { font-size: 15px; margin: 0 4px 10px; }
+  .caption b { display: block; font-size: 17px; margin-bottom: 2px; }
+  .caption span { color: #475569; }
+  .phone { width: 390px; height: 844px; background: var(--bg); border-radius: 38px; overflow: hidden; border: 10px solid #111827; position: relative; }
+  .status { height: 34px; background: var(--surface); }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .brand { font-weight: 700; font-size: 17px; }
+  .who { color: var(--muted); font-size: 13px; } .who b { color: var(--text); margin-left: 10px; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; margin: 10px 10px 0; padding: 4px; background: var(--border); border-radius: 12px; }
+  .tabs a { flex: 1; text-align: center; padding: 8px 2px; border-radius: 9px; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+  .tabs a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(15 23 42 / 12%); }
+  .tabs a.new { position: relative; }
+  .tabs a.new::after { content: "NEW"; position: absolute; top: -7px; right: 4px; font-size: 9px; background: var(--brand); color: #fff; padding: 1px 4px; border-radius: 5px; }
+  .page { padding: 10px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; margin: 2px 2px 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .d-red { background: var(--red); } .d-green { background: var(--green); } .d-yellow { background: #eab308; } .d-grey { background: #94a3b8; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .stats { font-size: 13px; display: flex; gap: 10px; } .stats b { font-size: 14px; }
+  .btn { border: 0; background: var(--brand); color: #fff; font-weight: 700; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+  .card { background: var(--surface); border-radius: 16px; box-shadow: 0 6px 24px rgb(15 23 42 / 8%); padding: 10px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  .cal-head .title { font-weight: 700; font-size: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg span { padding: 4px 7px; font-size: 12px; } .seg span.on { background: var(--brand); color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+  .grid > div { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: 74px; padding: 2px; font-size: 11px; }
+  .grid .wd { min-height: 0; text-align: center; color: var(--muted); font-weight: 600; padding: 4px 0; }
+  .grid .num { text-align: right; color: var(--muted); padding-right: 2px; }
+  .grid .other .num { opacity: .4; }
+  .grid .today { background: #eff6ff; } .grid .today .num { color: var(--brand); font-weight: 700; }
+  .ev { margin-top: 2px; border-radius: 4px; padding: 1px 2px; line-height: 1.25; }
+  .ev.m { background: var(--morning-soft); } .ev.e { background: var(--evening-soft); }
+  .nm { display: block; font-size: 10.5px; font-weight: 700; border-radius: 3px; padding: 0 2px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nm.red { background: var(--red-soft); color: var(--red); }
+  .nm.green { background: var(--green-soft); color: var(--green); }
+  .nm.yellow { background: var(--yellow-soft); color: #a16207; }
+  .nm.grey { background: var(--grey-soft); color: var(--muted); font-weight: 600; }
+  /* day view */
+  .slot { border-radius: 12px; padding: 10px; margin-bottom: 10px; border-left: 4px solid var(--morning); background: var(--morning-soft); }
+  .slot.e { border-left-color: var(--evening); background: var(--evening-soft); }
+  .slot h4 { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: space-between; } .slot h4 span { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .who-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 8px; border-radius: 9px; margin-top: 5px; font-size: 14px; }
+  .who-row small { display: block; font-size: 12px; opacity: .8; font-weight: 500; }
+  .who-row.red { background: var(--red-soft); color: var(--red); font-weight: 700; }
+  .who-row.green { background: var(--green-soft); color: var(--green); font-weight: 700; }
+  .who-row.yellow { background: var(--yellow-soft); color: #a16207; font-weight: 700; }
+  .who-row.grey { background: rgb(255 255 255 / 60%); color: var(--muted); font-weight: 600; }
+  .tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #fff; }
+  .note { font-size: 12px; color: var(--muted); margin: 6px 2px; }
+  /* people */
+  h3 { margin: 4px 2px 8px; font-size: 18px; }
+  label { display: block; font-size: 12.5px; font-weight: 600; margin: 8px 0 4px; }
+  .input { border: 1px solid var(--border-strong); border-radius: 10px; padding: 10px; font-size: 14px; background: #fff; color: var(--text); }
+  .input.ph { color: #94a3b8; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .search { margin: 10px 0 8px; }
+  .person { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; display: grid; place-items: center; flex: none; }
+  .pinfo { flex: 1; min-width: 0; } .pinfo b { display: block; font-size: 15px; } .pinfo span { font-size: 12.5px; color: var(--muted); }
+  .owe { font-size: 11.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px; }
+  .owe.red { background: var(--red-soft); color: var(--red); } .owe.green { background: var(--green-soft); color: var(--green); }
+  .icon { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); display: grid; place-items: center; font-size: 14px; color: var(--muted); background: #fff; }
+  .editing { background: #f8fafc; border-radius: 12px; padding: 8px; border: 1px solid var(--brand); margin: 6px 0; }
+  .link-danger { color: var(--red); font-size: 13px; font-weight: 600; }
+  /* add trip sheet */
+  .dim { position: absolute; inset: 0; background: rgb(15 23 42 / 45%); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 70px; background: var(--surface); border-radius: 22px 22px 0 0; padding: 14px; overflow: hidden; }
+  .sheet h2 { margin: 0 0 6px; font-size: 20px; display: flex; justify-content: space-between; }
+  .segm { display: flex; background: var(--bg); border-radius: 12px; padding: 4px; gap: 4px; }
+  .segm span { flex: 1; text-align: center; padding: 8px; border-radius: 9px; font-weight: 600; color: var(--muted); font-size: 14px; }
+  .segm span.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgb(15 23 42 / 12%); }
+  .count { background: var(--brand-soft); color: var(--brand-strong); border-radius: 999px; padding: 0 6px; font-size: 12px; margin-left: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px dashed var(--border-strong); border-radius: 999px; padding: 6px 10px; font-size: 13.5px; background: #fff; }
+  .chip small { color: var(--muted); margin-left: 4px; }
+  .chip.sel { border: 1px solid var(--brand); background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; }
+  .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; margin: 12px 0 2px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .check { font-size: 13px; margin-top: 8px; } .check i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--brand); color: #fff; font-style: normal; font-size: 11px; text-align: center; line-height: 16px; margin-right: 6px; }
+  .summary { font-size: 13.5px; margin-top: 10px; } .summary span { color: var(--muted); }
+  .save { position: absolute; left: 14px; right: 14px; bottom: 18px; text-align: center; padding: 14px; font-size: 16px; }
+  .hl { outline: 3px dashed #f97316; outline-offset: 3px; border-radius: 10px; }
+  .callout { font-size: 12px; background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; border-radius: 8px; padding: 6px 8px; margin: 8px 0; }
+</style>
+</head>
+<body>
+
+<!-- ====================== SHEET 1: COLOURS ====================== -->
+<div class="board" id="sheet1">
+
+  <!-- Month view -->
+  <div class="screen-wrap">
+    <p class="caption"><b>1a · Calendar, Month view</b><span>Each WhatsApp rider's name is coloured. Quick Ride stays grey (paid in the app).</span></p>
+    <div class="phone">
+      <div class="status"></div>
+      <div class="topbar"><div class="brand">🚗 Ride Tracker</div><div class="who">driver<b>Log out</b></div></div>
+      <div class="tabs"><a class="on">📅 Calendar</a><a>💰 Payments</a><a class="new">👥 People</a></div>
+      <div class="page">
+        <div class="row" style="margin-bottom:8px">
+          <div class="stats"><span><b>6</b> trips</span><span><b>3</b> people</span></div>
+          <button class="btn">+ Add Trip</button>
+        </div>
+        <div class="legend hl">
+          <span><i class="dot d-red"></i>Not paid</span>
+          <span><i class="dot d-green"></i>Paid</span>
+          <span><i class="dot d-yellow"></i>Upcoming</span>
+          <span><i class="dot d-grey"></i>Quick Ride</span>
+        </div>
+        <div class="card">
+          <div class="cal-head"><span>‹ › <b style="font-weight:600">Today</b></span><span class="title">Dec 2026</span><span class="seg"><span class="on">M</span><span>W</span><span>D</span></span></div>
+          <div class="grid">
+            <div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div><div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div><div class="wd">Sun</div>
+            <div><div class="num">14</div></div>
+            <div><div class="num">15</div>
+              <div class="ev m">🌅<span class="nm green">Arun</span><span class="nm red">Priya</span></div></div>
+            <div><div class="num">16</div>
+              <div class="ev m">🌅<span class="nm grey">QR ×3</span></div></div>
+            <div><div class="num">17</div>
+              <div class="ev m">🌅<span class="nm green">Arun</span><span class="nm grey">QR ×2</span></div>
+              <div class="ev e">🌙<span class="nm red">Arun</span><span class="nm green">Priya</span></div></div>
+            <div class="today"><div class="num">18</div>
+              <div class="ev e">🌙<span class="nm yellow">Rahul</span></div></div>
+            <div><div class="num">19</div></div>
+            <div><div class="num">20</div></div>
+            <div><div class="num">21</div>
+              <div class="ev m">🌅<span class="nm yellow">Priya</span><span class="nm grey">QR ×1</span></div></div>
+            <div><div class="num">22</div>
+              <div class="ev e">🌙<span class="nm green">Arun</span></div></div>
+            <div><div class="num">23</div></div>
+            <div><div class="num">24</div></div>
+            <div><div class="num">25</div></div>
+            <div><div class="num">26</div></div>
+            <div><div class="num">27</div></div>
+          </div>
+        </div>
+        <p class="note">• 15 Dec: Arun paid (green), Priya not yet (red).<br>
+          • 18 Dec evening hasn't happened yet, so Rahul is yellow.<br>
+          • 22 Dec: Arun paid in advance, so he's green even though the trip is upcoming.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day view -->
+  <div class="screen-wrap">
+    <p class="caption"><b>1b · Calendar, Day view (17 Dec)</b><span>Same colours with a status label. Marking paid stays on the Payments page.</span></p>
+    <div class="phone">
+      <div class="status"></div>
+      <div class="topbar"><div class="brand">🚗 Ride Tracker</div><div class="who">driver<b>Log out</b></div></div>
+      <div class="tabs"><a class="on">📅 Calendar</a><a>💰 Payments</a><a class="new">👥 People</a></div>
+      <div class="page">
+        <div class="legend">
+          <span><i class="dot d-red"></i>Not paid</span><span><i class="dot d-green"></i>Paid</span><span><i class="dot d-yellow"></i>Upcoming</span><span><i class="dot d-grey"></i>Quick Ride</span>
+        </div>
+        <div class="card">
+          <div class="cal-head"><span>‹ ›</span><span class="title">Thu, 17 Dec 2026</span><span class="seg"><span>M</span><span>W</span><span class="on">D</span></span></div>
+          <div class="slot">
+            <h4>🌅 Morning <span>3 riders</span></h4>
+            <div class="who-row green"><div>Arun<small>98470 12345</small></div><span class="tag">✓ Paid</span></div>
+            <div class="who-row grey"><div>🚗 Quick Ride ×2</div><span class="tag" style="color:var(--muted)">In app</span></div>
+          </div>
+          <div class="slot e">
+            <h4>🌙 Evening <span>2 riders</span></h4>
+            <div class="who-row red"><div>Arun<small>98470 12345</small></div><span class="tag">Not paid</span></div>
+            <div class="who-row green"><div>Priya<small>90000 11111</small></div><span class="tag">✓ Paid</span></div>
+          </div>
+          <div class="slot e" style="opacity:.95">
+            <h4>🌙 Example: an upcoming trip <span>1 rider</span></h4>
+            <div class="who-row yellow"><div>Rahul<small>Ride not taken yet</small></div><span class="tag">Upcoming</span></div>
+          </div>
+        </div>
+        <p class="note"><b>When a ride counts as "taken":</b> once its time has passed. A morning ride counts from 10 AM, an evening ride from 7 PM. Before that, an unpaid rider shows yellow. After that, red. Paid is always green.</p>
+        <p class="note">The <b>Payments</b> page uses the same three colours: <span style="color:var(--red);font-weight:700">Need to pay</span> turns red (instead of orange) for rides already taken, and yellow ("Upcoming") for future ones.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== SHEET 2: PEOPLE ====================== -->
+<div class="board" id="sheet2" style="margin-top:40px">
+
+  <!-- People page -->
+  <div class="screen-wrap">
+    <p class="caption"><b>2a · New People page</b><span>Save names and phone numbers. Tap ✎ to edit or delete.</span></p>
+    <div class="phone">
+      <div class="status"></div>
+      <div class="topbar"><div class="brand">🚗 Ride Tracker</div><div class="who">driver<b>Log out</b></div></div>
+      <div class="tabs"><a>📅 Calendar</a><a>💰 Payments</a><a class="on">👥 People</a></div>
+      <div class="page">
+        <div class="card">
+          <h3 style="font-size:16px;margin:2px 2px 0">+ Add a person</h3>
+          <div class="two">
+            <div><label>Name</label><div class="input ph">e.g. Anjali</div></div>
+            <div><label>Phone (optional)</label><div class="input ph">98470 12345</div></div>
+          </div>
+          <button class="btn" style="width:100%;margin-top:10px">Save person</button>
+        </div>
+        <div class="input ph search">🔍 Search people</div>
+        <div class="card" style="padding:4px 10px">
+          <div class="person"><div class="avatar">A</div><div class="pinfo"><b>Arun</b><span>98470 12345 · 6 rides</span></div><span class="owe red">1 to pay</span><div class="icon">✎</div></div>
+          <div class="editing">
+            <div class="two">
+              <div><label style="margin-top:0">Name</label><div class="input">Priya</div></div>
+              <div><label style="margin-top:0">Phone</label><div class="input">90000 11111</div></div>
+            </div>
+            <div class="row" style="margin-top:8px"><span class="link-danger">Delete</span><span><span style="color:var(--muted);font-size:13px;margin-right:12px">Cancel</span><button class="btn" style="padding:7px 14px">Save</button></span></div>
+          </div>
+          <div class="person"><div class="avatar">R</div><div class="pinfo"><b>Rahul</b><span>No phone · 2 rides</span></div><span class="owe green">All paid</span><div class="icon">✎</div></div>
+          <div class="person" style="border:0"><div class="avatar">V</div><div class="pinfo"><b>Vishnu</b><span>99460 22222 · no rides yet</span></div><div class="icon">✎</div></div>
+        </div>
+        <p class="note">Deleting a person removes them from this list only. Their past trips stay as they are.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add trip with saved people -->
+  <div class="screen-wrap">
+    <p class="caption"><b>2b · Add Trip → WhatsApp tab</b><span>Tap saved people to add them, or type someone new.</span></p>
+    <div class="phone">
+      <div class="status"></div>
+      <div class="topbar"><div class="brand">🚗 Ride Tracker</div><div class="who">driver<b>Log out</b></div></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <h2>Add Trip <span style="font-size:16px;color:var(--muted)">✕</span></h2>
+        <label style="margin-top:4px">Date</label><div class="input">Fri, 18 Dec 2026</div>
+        <label>Trip</label><div class="segm"><span>🌅 Morning</span><span class="on">🌙 Evening</span></div>
+        <label>How did they join?</label><div class="segm"><span>🚗 Quick Ride</span><span class="on">💬 WhatsApp <i class="count">2</i></span></div>
+
+        <div class="hl" style="margin-top:12px;padding:2px">
+          <label style="margin-top:0">Saved people <span style="color:var(--muted);font-weight:500">(tap to add or remove)</span></label>
+          <div class="input ph" style="padding:7px 10px;margin-bottom:8px;font-size:13px">🔍 Search saved people</div>
+          <div class="chips">
+            <span class="chip sel">✓ Arun</span>
+            <span class="chip sel">✓ Priya</span>
+            <span class="chip">+ Rahul</span>
+            <span class="chip">+ Vishnu</span>
+          </div>
+        </div>
+
+        <div class="or">or add someone new</div>
+        <div class="two" style="grid-template-columns: 1.1fr 1fr auto">
+          <div class="input ph">Name</div><div class="input ph">Phone (optional)</div><button class="btn" style="padding:0 12px">Add</button>
+        </div>
+        <div class="check"><i>✓</i>Also save to People</div>
+
+        <p class="summary"><span>On this trip:</span> Arun, Priya</p>
+        <button class="btn save">Save trip</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
