@@ -1,0 +1,145 @@
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 6px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.total strong {
+  font-size: 22px;
+}
+.total span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.total.due strong {
+  color: #b45309;
+}
+.total.paid strong {
+  color: #15803d;
+}
+.filter {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 8px;
+  background: var(--border);
+  border-radius: 12px;
+}
+.filter button {
+  flex: 1;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+}
+.filter button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+.month {
+  margin: 18px 4px 8px;
+  font-size: 15px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.day-card {
+  margin-bottom: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.day-date {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.trip {
+  padding: 8px 10px;
+  border-left: 4px solid var(--morning);
+  background: var(--morning-soft);
+  border-radius: 10px;
+}
+.trip + .trip {
+  margin-top: 8px;
+}
+.trip.evening {
+  border-left-color: var(--evening);
+  background: var(--evening-soft);
+}
+.trip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+.trip-count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.qr-line {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.rider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 0 0;
+  border-top: 1px solid rgb(15 23 42 / 6%);
+}
+.rider-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rider-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rider-phone {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.pay {
+  flex: none;
+  min-width: 112px;
+  padding: 8px 12px;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #b45309;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pay.paid {
+  border-color: #22c55e;
+  background: #dcfce7;
+  color: #15803d;
+}
+.empty {
+  margin: 32px 0;
+  text-align: center;
+  color: var(--muted);
+}

@@ -1,0 +1,90 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <div class="who">
+    <span class="user">{{ auth.username() }}</span>
+    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+  </div>
+</header>
+<app-nav-tabs />
+
+<main class="page">
+  <section class="totals" aria-label="Totals">
+    <div class="total due">
+      <strong>{{ totals().due }}</strong>
+      <span>Need to pay</span>
+    </div>
+    <div class="total paid">
+      <strong>{{ totals().paid }}</strong>
+      <span>Paid</span>
+    </div>
+    <div class="total">
+      <strong>{{ totals().trips }}</strong>
+      <span>Trips</span>
+    </div>
+  </section>
+
+  <div class="filter" role="radiogroup" aria-label="Show">
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'ALL'" [class.active]="filter() === 'ALL'" (click)="setFilter('ALL')">
+      All trips
+    </button>
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'DUE'" [class.active]="filter() === 'DUE'" (click)="setFilter('DUE')">
+      Need to pay
+    </button>
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="hint">Loading trips…</p>
+  } @else if (!months().length) {
+    <p class="empty">
+      {{ filter() === 'DUE' ? 'Everyone has paid. 🎉' : 'No trips yet. Add one from the Calendar.' }}
+    </p>
+  }
+
+  @for (month of months(); track month.key) {
+    <h2 class="month">{{ month.label }}</h2>
+    @for (day of month.days; track day.date) {
+      <article class="day-card">
+        <h3 class="day-date">{{ day.label }}</h3>
+        @for (trip of day.trips; track trip.id) {
+          <section class="trip" [class.evening]="trip.slot === 'EVENING'">
+            <div class="trip-head">
+              <span class="trip-slot">{{ slot[trip.slot].icon }} {{ slot[trip.slot].label }}</span>
+              <span class="trip-count">{{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</span>
+            </div>
+            @if (trip.quickRide) {
+              <div class="qr-line">🚗 Quick Ride × {{ trip.quickRide }}</div>
+            }
+            @for (r of trip.riders; track r.name) {
+              <div class="rider">
+                <div class="rider-info">
+                  <span class="rider-name">{{ r.name }}</span>
+                  @if (r.phone) {
+                    <a class="rider-phone" [href]="'tel:' + r.phone">{{ formatPhone(r.phone) }}</a>
+                  }
+                </div>
+                <button
+                  type="button"
+                  class="pay"
+                  [class.paid]="r.paid"
+                  [attr.aria-pressed]="!!r.paid"
+                  [attr.aria-label]="r.name + (r.paid ? ' has paid. Tap to mark as need to pay' : ' needs to pay. Tap to mark as paid')"
+                  (click)="toggle(trip, r)"
+                >
+                  {{ r.paid ? '✓ Paid' : 'Need to pay' }}
+                </button>
+              </div>
+            }
+          </section>
+        }
+      </article>
+    }
+  }
+
+  @if (!loading() && totals().trips) {
+    <p class="hint">Tap “Need to pay” when someone pays. Tap again to undo. Quick Ride riders pay in the app.</p>
+  }
+</main>

@@ -27,6 +27,10 @@ export class HttpTripService extends TripService {
     return this.http.delete<void>(`${this.base}/trips/${id}`);
   }
 
+  setPaid(id: Trip['id'], name: string, paid: boolean): Observable<Trip> {
+    return this.http.put<Trip>(`${this.base}/trips/${id}/paid`, { name, paid });
+  }
+
   riders(): Observable<Rider[]> {
     return this.http.get<Rider[]>(`${this.base}/riders`);
   }

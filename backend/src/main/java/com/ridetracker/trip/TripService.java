@@ -5,6 +5,7 @@ import com.ridetracker.rider.Rider;
 import com.ridetracker.rider.RiderRepository;
 import com.ridetracker.user.AppUser;
 import com.ridetracker.user.AppUserRepository;
+import com.ridetracker.trip.TripDtos.PaymentRequest;
 import com.ridetracker.trip.TripDtos.RiderInput;
 import com.ridetracker.trip.TripDtos.TripRequest;
 import com.ridetracker.trip.TripDtos.TripResponse;
@@ -66,6 +67,23 @@ public class TripService {
         trip.getRiders().clear();
         trip.getRiders().addAll(resolveRiders(owner, req));
         trip.setQuickRide(req.quickRideOrZero());
+        // Keep "paid" only for riders still on the trip.
+        trip.getPaidRiderIds().retainAll(trip.getRiders().stream().map(Rider::getId).toList());
+        return TripResponse.of(trip);
+    }
+
+    /** Marks a named rider on the trip as paid or not paid. */
+    @Transactional
+    public TripResponse setPaid(Long userId, Long id, PaymentRequest req) {
+        Trip trip = find(userId, id);
+        String key = Rider.keyOf(req.name());
+        Rider rider = trip.getRiders().stream()
+                .filter(r -> r.getNameKey().equals(key))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        req.name().trim() + " isn't on this trip"));
+        if (req.paid()) trip.getPaidRiderIds().add(rider.getId());
+        else trip.getPaidRiderIds().remove(rider.getId());
         return TripResponse.of(trip);
     }
 

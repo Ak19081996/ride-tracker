@@ -142,6 +142,55 @@ class TripApiTest {
     }
 
     @Test
+    void whatsAppRidersCanBeMarkedPaid() throws Exception {
+        String created = mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-20\",\"slot\":\"MORNING\",\"quickRide\":1,\"riders\":[\"Arun\",\"Priya\"]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.riders[0].paid").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+
+        // Mark Arun paid (name matching ignores case)
+        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"arun\",\"paid\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.riders[0].paid").value(true))
+                .andExpect(jsonPath("$.riders[1].paid").value(false));
+
+        mvc.perform(get("/api/trips?from=2026-12-20&to=2026-12-20").header("Authorization", token))
+                .andExpect(jsonPath("$[0].riders[0].paid").value(true));
+
+        // Editing the trip keeps Arun paid; removing Priya and re-adding her starts unpaid
+        mvc.perform(put("/api/trips/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-20\",\"slot\":\"MORNING\",\"riders\":[\"Arun\",\"Rahul\"]}"))
+                .andExpect(jsonPath("$.riders[0].paid").value(true))
+                .andExpect(jsonPath("$.riders[1].paid").value(false));
+
+        // Back to not paid
+        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Arun\",\"paid\":false}"))
+                .andExpect(jsonPath("$.riders[0].paid").value(false));
+
+        // Someone not on the trip
+        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Priya\",\"paid\":true}"))
+                .andExpect(status().isNotFound());
+
+        // Deleting a trip with payments works
+        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Rahul\",\"paid\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/trips/" + id).header("Authorization", token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void phoneNumbersAreSavedPerPerson() throws Exception {
         // new style: objects with an optional phone
         mvc.perform(post("/api/trips").header("Authorization", token)

@@ -4,6 +4,8 @@ export type TripSlot = 'MORNING' | 'EVENING';
 export interface RiderRef {
   name: string;
   phone?: string | null;
+  /** Whether this rider has paid for this trip (named riders only; Quick Ride pays in the app). */
+  paid?: boolean;
 }
 
 export interface Trip {

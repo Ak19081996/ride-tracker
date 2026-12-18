@@ -17,6 +17,7 @@ import { Trip, TripSlot, tripCount, tripPeople } from '../core/models';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
+import { NavTabs } from '../core/nav-tabs';
 
 /** Where each trip is drawn in the week/day views. */
 const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; label: string }> = {
@@ -26,7 +27,7 @@ const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; l
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FullCalendarModule, TripDialog],
+  imports: [FullCalendarModule, TripDialog, NavTabs],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })

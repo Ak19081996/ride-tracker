@@ -1,5 +1,6 @@
 package com.ridetracker.trip;
 
+import com.ridetracker.trip.TripDtos.PaymentRequest;
 import com.ridetracker.trip.TripDtos.TripRequest;
 import com.ridetracker.trip.TripDtos.TripResponse;
 import com.ridetracker.user.CurrentUser;
@@ -51,6 +52,13 @@ public class TripController {
     public TripResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                                @Valid @RequestBody TripRequest req) {
         return service.update(CurrentUser.id(jwt), id, req);
+    }
+
+    /** Marks a WhatsApp rider on the trip as paid or not: { "name": "Arun", "paid": true } */
+    @PutMapping("/{id}/paid")
+    public TripResponse setPaid(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                                @Valid @RequestBody PaymentRequest req) {
+        return service.setPaid(CurrentUser.id(jwt), id, req);
     }
 
     @DeleteMapping("/{id}")
