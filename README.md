@@ -90,7 +90,8 @@ Your data lives in a free **Neon** PostgreSQL database, so it isn't lost when th
 Open the Render URL in **Safari** → tap **Share** → **Add to Home Screen**.
 
 **Free plan notes**
-- If nobody uses the app for 15 minutes, Render puts it to sleep. The next time you open it, it takes **about 1 minute to wake up**. After that it's fast.
+- Render's free plan puts an app to sleep after 15 minutes without visits. To keep it **available all the time**, the app visits its own address every 10 minutes (`KeepAwake.java`, on Render only; set `APP_KEEP_AWAKE=false` to turn it off), and the **Keep app awake** GitHub Action visits it every 10 minutes as a backup. Running all month uses about 744 of the free plan's 750 monthly hours, so keep this the only free service in the Render workspace.
+- If it ever shows **502 Bad Gateway** for more than a minute, open Render → ride-tracker → **Manual Deploy → Deploy latest commit**.
 - Every time you push to `main` on GitHub, Render redeploys automatically.
 
 ## Configuration (backend environment variables)
