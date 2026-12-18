@@ -3,6 +3,7 @@ package com.ridetracker.auth;
 import com.ridetracker.config.AppProperties;
 import com.ridetracker.rider.Phones;
 import com.ridetracker.user.AppUser;
+import com.ridetracker.user.Role;
 import com.ridetracker.user.AppUserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -45,7 +46,10 @@ public class AuthController {
             @NotEmpty(message = "choose a password") @Size(max = 1000) String password,
             @NotEmpty(message = "confirm your password") @Size(max = 1000) String confirmPassword) {}
 
-    public record LoginResponse(String token, String username, Instant expiresAt) {}
+    public record LoginResponse(String token, String username, Instant expiresAt, Role role) {}
+
+    /** Who is logged in, and whether they are an admin. */
+    public record MeResponse(String username, String mobile, Role role) {}
 
     private final AppProperties props;
     private final JwtEncoder jwtEncoder;
@@ -72,6 +76,15 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong username or password");
         }
         return tokenFor(user);
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/me")
+    @Transactional(readOnly = true)
+    public MeResponse me(@org.springframework.security.core.annotation.AuthenticationPrincipal
+                         org.springframework.security.oauth2.jwt.Jwt jwt) {
+        AppUser user = users.findById(com.ridetracker.user.CurrentUser.id(jwt)).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in again"));
+        return new MeResponse(user.getUsername(), user.getMobile(), user.getRole());
     }
 
     @PostMapping("/register")
@@ -110,6 +123,6 @@ public class AuthController {
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new LoginResponse(token, user.getUsername(), expires);
+        return new LoginResponse(token, user.getUsername(), expires, user.getRole());
     }
 }

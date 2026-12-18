@@ -29,9 +29,11 @@ public class SecurityConfig {
 
     private final SecretKey key;
     private final AppProperties props;
+    private final com.ridetracker.user.UserAuthenticationConverter userAuthentication;
 
-    public SecurityConfig(AppProperties props) {
+    public SecurityConfig(AppProperties props, com.ridetracker.user.UserAuthenticationConverter userAuthentication) {
         this.props = props;
+        this.userAuthentication = userAuthentication;
         byte[] bytes = props.jwtSecret().getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("app.jwt-secret must be at least 32 characters");
@@ -48,9 +50,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers("/api/health").permitAll()
+                        // Role-based: only ADMIN accounts may use the admin API.
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
-                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
+                // The role is read from the database on every request, so a change takes effect at once.
+                .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(userAuthentication)));
         return http.build();
     }
 

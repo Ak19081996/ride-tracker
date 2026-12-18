@@ -9,4 +9,6 @@ public interface RiderRepository extends JpaRepository<Rider, Long> {
     Optional<Rider> findByOwnerIdAndNameKey(Long ownerId, String nameKey);
     List<Rider> findAllByOwnerIdAndHiddenFalseOrderByNameKeyAsc(Long ownerId);
     Optional<Rider> findByIdAndOwnerId(Long id, Long ownerId);
+    List<Rider> findByOwnerId(Long ownerId);
+    long countByOwnerIdAndHiddenFalse(Long ownerId);
 }

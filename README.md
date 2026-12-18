@@ -18,6 +18,7 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 - **Payments page**: every trip, newest first, grouped by date with Morning and Evening and how many rode. Each WhatsApp rider has a button: tap **Need to pay** to mark them **Paid**, tap again to undo. Quick Ride riders show only as a count. Filter to **Need to pay** to see who still owes.
 - **Payment colours** on the calendar, the Payments page and the People page: red = ride taken, not paid; green = paid; yellow = ride not taken yet (a morning ride counts as taken from 10 AM, an evening ride from 7 PM); grey = Quick Ride.
 - **People page**: save names and phone numbers, search, edit, or remove someone (past trips keep their name). Shows each person's rides and how many they still owe. In Add Trip → WhatsApp, tap saved people to add them, or add someone new (with "Also save to People").
+- **Admin and normal users (role-based, Spring Security)**: every account is `ADMIN` or `USER`. The ready-made admin comes from `APP_USERNAME` / `APP_PASSWORD` (created on first start; its password is set only then, so a password changed in the app is kept). Admins get an **Admin** tab: list every account, add users, set a new password for anyone, make someone admin or user, delete an account with all its data. Passwords are stored as one-way hashes, so nobody can read them, only reset them. Normal users sign up on the login page and see only their own data. `/api/admin/**` is restricted to `ROLE_ADMIN`; the role is read from the database on every request, so changes apply at once.
 - The `APP_USERNAME` / `APP_PASSWORD` account is created on startup if it's missing, and its password is updated if you change `APP_PASSWORD`.
 - **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
@@ -95,8 +96,8 @@ Open the Render URL in **Safari** → tap **Share** → **Add to Home Screen**.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `APP_USERNAME` | `admin` | Username of the starting account (created on startup; leave blank to skip) |
-| `APP_PASSWORD` | `changeme` | Password of the starting account: **change it** |
+| `APP_USERNAME` | `admin` | Username of the ready-made **admin** account (created on first start) |
+| `APP_PASSWORD` | (none) | Its first password. Without it no admin is created. Change it later on the Admin page |
 | `APP_JWT_SECRET` | dev value | Secret for signing logins, at least 32 random characters: **change it in production** |
 | `APP_TOKEN_DAYS` | `30` | How many days you stay logged in |
 | `APP_ALLOWED_ORIGINS` | `http://localhost:4200` | Frontend URL(s), comma-separated |
@@ -120,6 +121,12 @@ All endpoints except login and register need `Authorization: Bearer <token>`.
 |---|---|---|
 | POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expiresAt, username }` |
 | POST | `/api/auth/register` | `{ "mobile", "username", "password", "confirmPassword" }` → `201` with `{ token, expiresAt, username }`; `409` if the username is taken |
+| GET | `/api/auth/me` | `{ username, mobile, role }` of the logged-in account |
+| GET | `/api/admin/users` | Admins only: every account with role, mobile, join date, trip and people counts (never passwords) |
+| POST | `/api/admin/users` | Admins only: `{ "username", "mobile", "password", "role" }` |
+| PUT | `/api/admin/users/{id}/password` | Admins only: `{ "password", "confirmPassword" }` |
+| PUT | `/api/admin/users/{id}/role` | Admins only: `{ "role": "ADMIN" \| "USER" }` (not your own) |
+| DELETE | `/api/admin/users/{id}` | Admins only: delete an account and all its data (not your own) |
 | GET | `/api/trips?from=2026-12-01&to=2026-12-31` | List trips in a date range |
 | POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "quickRide": 1, "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }`. `quickRide` (0–20) counts Quick Ride riders; `riders` are the WhatsApp riders. A trip needs at least one of either. Plain names like `"riders": ["Arun"]` also work. A rider can carry `"save": false` to leave them out of the People list |
 | PUT | `/api/trips/{id}` | same as POST |

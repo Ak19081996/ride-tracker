@@ -10,8 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Keeps the account set by APP_USERNAME / APP_PASSWORD working: on startup it is created
- * if missing, and its password is updated to match the setting.
+ * The ready-made admin account from APP_USERNAME / APP_PASSWORD: created on startup if missing,
+ * with the ADMIN role. Its password is set only when it is created, so a password changed on the
+ * Admin page is kept across restarts.
  */
 @Component
 public class UserSeeder implements ApplicationRunner {
@@ -44,14 +45,22 @@ public class UserSeeder implements ApplicationRunner {
         }
         users.findByUsernameKey(AppUser.keyOf(username)).ifPresentOrElse(
                 u -> {
-                    if (!encoder.matches(password, u.getPasswordHash())) {
-                        u.setPasswordHash(encoder.encode(password));
-                        log.info("Updated the password of account '{}' from APP_PASSWORD", username);
+                    if (u.isAdmin()) return;
+                    // Promote only if it really is the configured account (someone else may have
+                    // registered that name first).
+                    if (encoder.matches(password, u.getPasswordHash())) {
+                        u.setRole(Role.ADMIN);
+                        log.info("Account '{}' is now an admin", username);
+                    } else {
+                        log.warn("An ordinary account called '{}' already exists, so it was not made an admin."
+                                + " Choose another APP_USERNAME.", username);
                     }
                 },
                 () -> {
-                    users.save(new AppUser(username, null, encoder.encode(password)));
-                    log.info("Created account '{}' from APP_USERNAME", username);
+                    AppUser admin = new AppUser(username, null, encoder.encode(password));
+                    admin.setRole(Role.ADMIN);
+                    users.save(admin);
+                    log.info("Created admin account '{}' from APP_USERNAME", username);
                 });
     }
 }

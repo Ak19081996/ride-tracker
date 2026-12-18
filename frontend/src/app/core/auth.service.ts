@@ -1,13 +1,17 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+
+export type Role = 'ADMIN' | 'USER';
 
 interface LoginResponse {
   token: string;
   username: string;
   expiresAt: string;
+  /** Missing in sessions saved before roles existed; filled in by refreshRole(). */
+  role?: Role;
 }
 
 const STORAGE_KEY = 'ride-tracker.session';
@@ -19,6 +23,8 @@ export class AuthService {
   private readonly session = signal<LoginResponse | null>(this.restore());
 
   readonly username = computed(() => this.session()?.username ?? '');
+  readonly isAdmin = computed(() => this.session()?.role === 'ADMIN');
+  private roleChecked = false;
   readonly isLoggedIn = computed(() => {
     const s = this.session();
     return !!s && new Date(s.expiresAt).getTime() > Date.now();
@@ -37,6 +43,7 @@ export class AuthService {
   }
 
   private start(res: LoginResponse): void {
+    if (res.role) this.roleChecked = true;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(res));
     this.session.set(res);
   }
@@ -47,7 +54,27 @@ export class AuthService {
       .pipe(tap((res) => this.start(res)));
   }
 
+  /**
+   * Asks the server who is logged in and with which role (an admin may have changed it).
+   * Returns whether this account is an admin. Checked once per page load unless forced.
+   */
+  refreshRole(force = false): Observable<boolean> {
+    const s = this.session();
+    if (!s || !this.isLoggedIn()) return of(false);
+    if (this.roleChecked && !force) return of(this.isAdmin());
+    return this.http.get<{ username: string; role: Role }>(`${environment.apiUrl}/api/auth/me`).pipe(
+      tap((me) => {
+        this.roleChecked = true;
+        const current = this.session();
+        if (current) this.start({ ...current, username: me.username, role: me.role });
+      }),
+      map((me) => me.role === 'ADMIN'),
+      catchError(() => of(false)),
+    );
+  }
+
   logout(): void {
+    this.roleChecked = false;
     localStorage.removeItem(STORAGE_KEY);
     this.session.set(null);
     this.router.navigateByUrl('/login');

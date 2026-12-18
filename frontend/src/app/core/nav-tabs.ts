@@ -1,15 +1,19 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from './auth.service';
 
-/** Switches between the Calendar, Payments and People pages. */
+/** Switches between the pages. Admins also get the Admin tab. */
 @Component({
   selector: 'app-nav-tabs',
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="nav-tabs" aria-label="Pages">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">📅 Calendar</a>
-      <a routerLink="/payments" routerLinkActive="active">💰 Payments</a>
-      <a routerLink="/people" routerLinkActive="active">👥 People</a>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>📅</i>Calendar</a>
+      <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
+      <a routerLink="/people" routerLinkActive="active"><i>👥</i>People</a>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active"><i>🛡️</i>Admin</a>
+      }
     </nav>
   `,
   styles: `
@@ -25,20 +29,45 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
     a {
       flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
       padding: 9px 2px;
       border-radius: 9px;
-      text-align: center;
       font-weight: 600;
       font-size: 14px;
-      white-space: nowrap;
       color: var(--muted);
       text-decoration: none;
+      white-space: nowrap;
+    }
+    i {
+      font-style: normal;
     }
     a.active {
       background: var(--surface);
       color: var(--text);
       box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
     }
+    /* Four tabs on a phone: icon above the label */
+    @media (max-width: 480px) {
+      a {
+        flex-direction: column;
+        gap: 1px;
+        padding: 6px 2px;
+        font-size: 12px;
+      }
+      i {
+        font-size: 17px;
+      }
+    }
   `,
 })
-export class NavTabs {}
+export class NavTabs {
+  protected readonly auth = inject(AuthService);
+
+  constructor() {
+    // Picks up a role change (or a session saved before roles existed).
+    this.auth.refreshRole().subscribe();
+  }
+}

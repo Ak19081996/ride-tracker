@@ -31,6 +31,11 @@ public class AppUser {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @org.hibernate.annotations.ColumnDefault("'USER'")
+    @Column(nullable = false, length = 10)
+    private Role role = Role.USER;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -52,4 +57,8 @@ public class AppUser {
     public String getMobile() { return mobile; }
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
+    public boolean isAdmin() { return role == Role.ADMIN; }
+    public java.time.Instant getCreatedAt() { return createdAt; }
 }

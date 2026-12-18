@@ -1,0 +1,134 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <div class="who">
+    <span class="user">{{ auth.username() }}</span>
+    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+  </div>
+</header>
+<app-nav-tabs />
+
+<main class="page">
+  <section class="admin-head">
+    <div>
+      <h2>Users</h2>
+      <span class="muted">{{ counts().total }} accounts · {{ counts().admins }} {{ counts().admins === 1 ? 'admin' : 'admins' }}</span>
+    </div>
+    <button class="btn primary add-btn" type="button" (click)="showAdd.set(!showAdd()); addError.set('')">
+      {{ showAdd() ? 'Close' : '+ Add user' }}
+    </button>
+  </section>
+
+  <p class="info">
+    🔒 Passwords are stored encrypted, so nobody can see them, not even admins. Use
+    <b>Set password</b> to give someone a new one, then tell them.
+  </p>
+
+  @if (showAdd()) {
+    <section class="add-card">
+      <h2>New user</h2>
+      <div class="two">
+        <div>
+          <label for="nu-name">Username</label>
+          <input id="nu-name" autocomplete="off" autocapitalize="none" [value]="newUsername()" (input)="newUsername.set($any($event.target).value); addError.set('')" />
+        </div>
+        <div>
+          <label for="nu-mobile">Mobile (optional)</label>
+          <input id="nu-mobile" type="tel" inputmode="tel" [value]="newMobile()" (input)="newMobile.set($any($event.target).value); addError.set('')" />
+        </div>
+        <div>
+          <label for="nu-pass">Password</label>
+          <input id="nu-pass" type="text" autocomplete="off" autocapitalize="none" [value]="newPassword()" (input)="newPassword.set($any($event.target).value); addError.set('')" />
+        </div>
+        <div>
+          <span class="label-like">Role</span>
+          <div class="role-pick" role="radiogroup" aria-label="Role">
+            <button type="button" role="radio" [attr.aria-checked]="newRole() === 'USER'" [class.on]="newRole() === 'USER'" (click)="newRole.set('USER')">User</button>
+            <button type="button" role="radio" [attr.aria-checked]="newRole() === 'ADMIN'" [class.on]="newRole() === 'ADMIN'" (click)="newRole.set('ADMIN')">Admin</button>
+          </div>
+        </div>
+      </div>
+      @if (addError()) {
+        <p class="error" role="alert">{{ addError() }}</p>
+      }
+      <button class="btn primary" type="button" [disabled]="busy()" (click)="addUser()">Create user</button>
+    </section>
+  }
+
+  <input class="search" type="search" placeholder="🔍 Search users" aria-label="Search users" [value]="search()" (input)="search.set($any($event.target).value)" />
+
+  @if (notice()) {
+    <p class="ok" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="hint">Loading users…</p>
+  } @else {
+    <section class="list">
+      @for (u of shown(); track u.id) {
+        <article class="user-row">
+          <div class="person">
+            <div class="avatar" [class.admin]="u.role === 'ADMIN'" aria-hidden="true">{{ u.username.charAt(0).toUpperCase() }}</div>
+            <div class="pinfo">
+              <b>
+                {{ u.username }}
+                <span class="badge" [class.admin]="u.role === 'ADMIN'">{{ u.role === 'ADMIN' ? 'Admin' : 'User' }}</span>
+                @if (isMe(u)) {
+                  <span class="badge you">You</span>
+                }
+              </b>
+              <span>
+                @if (u.mobile) {
+                  {{ formatPhone(u.mobile) }} ·
+                }
+                Joined {{ joined(u) }} · {{ u.trips }} {{ u.trips === 1 ? 'trip' : 'trips' }} · {{ u.people }} people
+              </span>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="act" (click)="pwFor() === u.id ? pwFor.set(null) : openPassword(u)">🔑 Set password</button>
+            @if (!isMe(u)) {
+              <button type="button" class="act" [disabled]="busy()" (click)="toggleRole(u)">
+                {{ u.role === 'ADMIN' ? 'Make user' : 'Make admin' }}
+              </button>
+              <button type="button" class="act danger" [disabled]="busy()" (click)="remove(u)">
+                {{ deleteFor() === u.id ? 'Tap again to delete' : 'Delete' }}
+              </button>
+            }
+          </div>
+          @if (deleteFor() === u.id) {
+            <p class="warn-text">This deletes {{ u.username }} and all their trips, people and payments. It can't be undone.</p>
+          }
+          @if (pwFor() === u.id) {
+            <div class="editing">
+              <div class="two">
+                <div>
+                  <label [for]="'pw-' + u.id">New password</label>
+                  <input [id]="'pw-' + u.id" type="text" autocomplete="off" autocapitalize="none" [value]="pw()" (input)="pw.set($any($event.target).value); pwError.set('')" />
+                </div>
+                <div>
+                  <label [for]="'pw2-' + u.id">Confirm</label>
+                  <input [id]="'pw2-' + u.id" type="text" autocomplete="off" autocapitalize="none" [value]="pw2()" (input)="pw2.set($any($event.target).value); pwError.set('')" />
+                </div>
+              </div>
+              @if (pwError()) {
+                <p class="error" role="alert">{{ pwError() }}</p>
+              }
+              <div class="edit-actions">
+                <span></span>
+                <span>
+                  <button type="button" class="link" (click)="pwFor.set(null)">Cancel</button>
+                  <button type="button" class="btn primary small-btn" [disabled]="busy()" (click)="savePassword(u)">Save password</button>
+                </span>
+              </div>
+            </div>
+          }
+        </article>
+      } @empty {
+        <p class="empty">No user matches “{{ search() }}”.</p>
+      }
+    </section>
+  }
+</main>
