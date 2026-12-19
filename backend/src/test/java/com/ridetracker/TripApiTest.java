@@ -218,4 +218,43 @@ class TripApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Phone number for Rahul doesn't look right"));
     }
+
+    @Test
+    void tripCanBeMovedToAnotherDayKeepingPayments() throws Exception {
+        String morning = mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"slot\":\"MORNING\",\"riders\":[\"Arun\",\"Priya\"],\"quickRide\":1}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(morning).get("id").asLong();
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"slot\":\"EVENING\",\"riders\":[\"Arun\"]}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/trips").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-18\",\"slot\":\"MORNING\",\"riders\":[\"Rahul\"]}"))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Priya\",\"paid\":true}"))
+                .andExpect(status().isOk());
+
+        // Only the morning trip moves; riders, Quick Ride and payments stay
+        mvc.perform(put("/api/trips/" + id + "/move").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"date\":\"2026-12-17\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-12-17"))
+                .andExpect(jsonPath("$.slot").value("MORNING"))
+                .andExpect(jsonPath("$.quickRide").value(1))
+                .andExpect(jsonPath("$.riders[*].name", contains("Arun", "Priya")))
+                .andExpect(jsonPath("$.riders[1].paid").value(true));
+        mvc.perform(get("/api/trips?from=2026-12-16&to=2026-12-16").header("Authorization", token))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].slot").value("EVENING"));
+
+        // A day that already has a morning ride is refused
+        mvc.perform(put("/api/trips/" + id + "/move").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"date\":\"2026-12-18\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Fri 18 Dec already has a morning ride"));
+    }
 }

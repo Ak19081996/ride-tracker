@@ -59,6 +59,9 @@ public final class TripDtos {
     }
 
     /** Marks one named rider on a trip as paid or not paid. */
+    /** Moves a trip to another day, keeping its riders, slot and payments: { "date": "2026-12-18" } */
+    public record MoveRequest(@NotNull LocalDate date) {}
+
     public record PaymentRequest(@NotNull @Size(max = 80) String name, @NotNull Boolean paid) {}
 
     public record TripResponse(Long id, LocalDate date, TripSlot slot, List<RiderView> riders, int quickRide) {

@@ -33,6 +33,8 @@
   }
 
   <div class="legend" aria-label="Colour key">
+    <span class="chip morning">🌅 Morning</span>
+    <span class="chip evening">🌙 Evening</span>
     <span><i class="dot pay-due"></i>Not paid</span>
     <span><i class="dot pay-paid"></i>Paid</span>
     <span><i class="dot pay-upcoming"></i>Upcoming</span>
@@ -43,8 +45,55 @@
     <full-calendar [options]="options()" />
   </section>
 
-  <p class="hint">Tap a day in Month view to open it. Tap a trip to edit or delete it.</p>
+  <p class="hint">Tap a day to see or edit its Morning and Evening rides. Press and hold a ride to drag it to another day.</p>
 </main>
+
+@if (day(); as d) {
+  <div class="day-layer">
+    <div class="backdrop" (click)="dayOpen.set(null)"></div>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-title">
+      <div class="day-head">
+        <h2 id="day-title">📅 {{ d.label }}</h2>
+        <button type="button" class="icon-btn" aria-label="Close" (click)="dayOpen.set(null)">✕</button>
+      </div>
+      @for (slot of slots; track slot) {
+        @if (d[slot]; as trip) {
+          <article class="slot-card" [class.evening]="slot === 'EVENING'">
+            <div class="slot-head">
+              <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }} <small>· {{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</small></span>
+              <button type="button" class="edit-btn" (click)="editSlot(d.date, slot, trip)">✎ Edit</button>
+            </div>
+            @for (r of trip.riders; track r.name) {
+              <div class="who-line">
+                <span><b>{{ r.name }}</b> @if (r.phone) {<small>{{ formatPhone(r.phone) }}</small>}</span>
+                <span class="tag" [class]="'tag pay-' + state(trip, r)">{{ payLabel[state(trip, r)] }}</span>
+              </div>
+            }
+            @if (trip.quickRide) {
+              <div class="who-line">
+                <span>🚗 Quick Ride × {{ trip.quickRide }}</span>
+                <small>paid in app</small>
+              </div>
+            }
+          </article>
+        } @else {
+          <button type="button" class="add-slot" [class.evening]="slot === 'EVENING'" (click)="editSlot(d.date, slot, null)">
+            + Add {{ slot === 'MORNING' ? 'morning' : 'evening' }} ride
+          </button>
+        }
+      }
+    </section>
+  </div>
+}
+
+@if (toast(); as t) {
+  <div class="toast" role="status">
+    <span>{{ t.text }}</span>
+    @if (t.undo) {
+      <button type="button" (click)="undo()">Undo</button>
+    }
+  </div>
+}
 
 @if (dialog(); as data) {
   <app-trip-dialog [data]="data" (closed)="dialog.set(null)" (saved)="onSaved()" />

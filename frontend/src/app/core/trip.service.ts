@@ -12,6 +12,8 @@ export abstract class TripService {
   abstract create(req: TripRequest): Observable<Trip>;
   abstract update(id: Trip['id'], req: TripRequest): Observable<Trip>;
   abstract delete(id: Trip['id']): Observable<void>;
+  /** Moves a trip to another day, keeping its riders, Morning/Evening and payments. */
+  abstract move(id: Trip['id'], date: string): Observable<Trip>;
   /** Marks a named (WhatsApp) rider on a trip as paid or not paid. */
   abstract setPaid(id: Trip['id'], name: string, paid: boolean): Observable<Trip>;
   /** Saved people (the People list), A to Z. */

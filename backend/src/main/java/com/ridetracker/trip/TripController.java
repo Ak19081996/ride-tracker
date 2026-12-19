@@ -54,6 +54,13 @@ public class TripController {
         return service.update(CurrentUser.id(jwt), id, req);
     }
 
+    /** Moves a trip to another day (drag and drop on the calendar): { "date": "2026-12-18" } */
+    @PutMapping("/{id}/move")
+    public TripResponse move(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                             @Valid @RequestBody TripDtos.MoveRequest req) {
+        return service.move(CurrentUser.id(jwt), id, req.date());
+    }
+
     /** Marks a WhatsApp rider on the trip as paid or not: { "name": "Arun", "paid": true } */
     @PutMapping("/{id}/paid")
     public TripResponse setPaid(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,

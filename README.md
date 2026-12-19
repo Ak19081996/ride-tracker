@@ -21,13 +21,15 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 - **People page**: save names and phone numbers, search, edit, or remove someone (past trips keep their name). Shows each person's rides and how many they still owe. In Add Trip → WhatsApp, tap saved people to add them, or add someone new (with "Also save to People").
 - **Admin and normal users (role-based, Spring Security)**: every account is `ADMIN` or `USER`. The ready-made admin comes from `APP_USERNAME` / `APP_PASSWORD` (created on first start; its password is set only then, so a password changed in the app is kept). The admin sees **only the Users page** (no Calendar, Payments or People tabs; opening those pages sends them back to Users): list every account, add users and set a new password for anyone. Passwords are stored as one-way hashes, so nobody can read them, only reset them. Normal users sign up on the login page, see Calendar, Payments and People, and only their own data. `/api/admin/**` is restricted to `ROLE_ADMIN`; the role is read from the database on every request, so changes apply at once.
 - The `APP_USERNAME` / `APP_PASSWORD` account is created on startup if it's missing, and its password is updated if you change `APP_PASSWORD`.
-- **Dashboard calendar**: Month, Week and Day views. Morning trips are orange 🌅 and evening trips are purple 🌙.
+- **Dashboard calendar**: Month, Week and Day views (switch only with the Month / Week / Day buttons). Morning rides are orange 🌅 and evening rides are purple 🌙, each as its own block. In Month view a block shows how many rode and one payment dot per rider; Week view shows every name with its dot; Day view adds phone numbers and status.
+- **Day popup**: tap any day (or ride) to see that day's Morning and Evening rides with every rider's payment status. **✎ Edit** opens that ride; a missing one shows **+ Add morning ride** / **+ Add evening ride**.
+- **Drag to move**: in Month and Week views, press and hold a ride and drag it to another day. Only that ride moves (it stays Morning or Evening, with its riders and payments). A message offers **Undo**; a day that already has that ride is refused.
 - **+ Add Trip**: pick the date and Morning or Evening, then type the names of people who joined.
   - Each name becomes a tag with an ✕ to remove it.
   - Add an optional **phone number** for each person. It's saved with that person and filled in next time; tap a name tag to change it.
   - Past riders are suggested as you type.
   - Each date can have only one Morning and one Evening trip. Picking an existing one opens it for editing.
-- **Edit / delete**: tap any trip on the calendar.
+- **Edit / delete**: tap a day, then ✎ Edit on the ride.
 
 ## Run it locally
 
@@ -133,6 +135,7 @@ All endpoints except login and register need `Authorization: Bearer <token>`.
 | POST | `/api/trips` | `{ "date": "2026-12-17", "slot": "MORNING", "quickRide": 1, "riders": [{ "name": "Arun", "phone": "+91 98470 12345" }, { "name": "Priya" }] }`. `quickRide` (0–20) counts Quick Ride riders; `riders` are the WhatsApp riders. A trip needs at least one of either. Plain names like `"riders": ["Arun"]` also work. A rider can carry `"save": false` to leave them out of the People list |
 | PUT | `/api/trips/{id}` | same as POST |
 | DELETE | `/api/trips/{id}` | |
+| PUT | `/api/trips/{id}/move` | `{ "date" }`: move a trip to another day, keeping riders, slot and payments (409 if that day already has that slot) |
 | PUT | `/api/trips/{id}/paid` | `{ "name": "Arun", "paid": true }`: mark a WhatsApp rider on that trip as paid (or `false` for need to pay). Trips include `paid` for each rider |
 | GET | `/api/riders` | Saved people (the People list), A to Z |
 | POST | `/api/riders` | `{ "name", "phone" }`: save a person (`409` if the name is already saved) |

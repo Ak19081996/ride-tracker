@@ -5,6 +5,7 @@ import {
   DatesSetArg,
   EventClickArg,
   EventContentArg,
+  EventDropArg,
   EventInput,
 } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -12,9 +13,9 @@ import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
-import { addDays, toIsoDate } from '../core/dates';
+import { addDays, prettyDate, toIsoDate } from '../core/dates';
 import { Trip, TripSlot, tripCount, tripPeople } from '../core/models';
-import { PAY_LABEL, payState } from '../core/payment';
+import { PAY_LABEL, PayState, payState } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
@@ -44,6 +45,21 @@ export class DashboardPage {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly dialog = signal<TripDialogData | null>(null);
+  /** The day popup: Morning and Evening for one date. */
+  protected readonly dayOpen = signal<string | null>(null);
+  protected readonly toast = signal<{ text: string; undo?: () => void } | null>(null);
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  protected readonly formatPhone = formatPhone;
+  protected readonly payLabel = PAY_LABEL;
+  protected readonly slots: TripSlot[] = ['MORNING', 'EVENING'];
+  protected readonly slotInfo = SLOT_TIMES;
+
+  protected readonly day = computed(() => {
+    const date = this.dayOpen();
+    if (!date) return null;
+    const find = (slot: TripSlot) => this.loaded().find((t) => t.date === date && t.slot === slot) ?? null;
+    return { date, label: prettyDate(date), MORNING: find('MORNING'), EVENING: find('EVENING') };
+  });
 
   protected readonly summary = computed(() => {
     const list = this.loaded();
@@ -61,6 +77,8 @@ export class DashboardPage {
         start: `${t.date}T${s.start}`,
         end: `${t.date}T${s.end}`,
         classNames: [t.slot === 'MORNING' ? 'trip-morning' : 'trip-evening'],
+        // Always drawn at its slot's time, so in Week view it can only move to another day.
+        durationEditable: false,
         extendedProps: { trip: t },
       };
     }),
@@ -85,6 +103,13 @@ export class DashboardPage {
     displayEventTime: false,
     eventOrder: 'start',
     events: this.events(),
+    // Press and hold a ride, then drag it to another day (Month and Week views).
+    editable: true,
+    eventDurationEditable: false,
+    eventLongPressDelay: 400,
+    dragScroll: true,
+    views: { timeGridDay: { editable: false } },
+    eventDrop: (arg) => this.onEventDrop(arg),
     eventContent: (arg) => this.renderEvent(arg),
     eventClick: (arg) => this.onEventClick(arg),
     dateClick: (arg) => this.onDateClick(arg),
@@ -111,43 +136,107 @@ export class DashboardPage {
     const now = new Date();
     const qr = trip.quickRide > 0 ? trip.quickRide : 0;
     const qrLabel = qr === 1 ? 'Quick Ride' : `Quick Ride ×${qr}`;
-    // Each WhatsApp rider coloured by payment: red not paid, green paid, yellow upcoming. Quick Ride grey.
-    const pills = trip.riders
-      .map((r) => `<span class="nm pay-${payState(trip, r, now)}">${escapeHtml(r.name)}</span>`)
-      .concat(qr ? [`<span class="nm pay-qr">${qr === 1 ? 'QR' : `QR×${qr}`}</span>`] : [])
-      .join('');
+    const states: PayState[] = trip.riders.map((r) => payState(trip, r, now));
+    // One payment dot per rider: red not paid, green paid, yellow upcoming, grey Quick Ride.
+    const dots =
+      states.map((st) => `<i class="pd pay-${st}"></i>`).join('') + '<i class="pd pay-qr"></i>'.repeat(qr);
+    const viewType = arg.view.type;
+    if (viewType === 'dayGridMonth') {
+      return {
+        html: `<div class="ev ev-month" title="${escapeHtml(tripPeople(trip).join(', '))}"><span class="ev-top">${s.icon}<b>${tripCount(trip)}</b></span><span class="ev-dots">${dots}</span></div>`,
+      };
+    }
+    if (viewType === 'timeGridWeek') {
+      const names = trip.riders
+        .map((r, i) => `<span class="wk-nm"><i class="pd pay-${states[i]}"></i>${escapeHtml(r.name)}</span>`)
+        .concat(qr ? [`<span class="wk-nm"><i class="pd pay-qr"></i>QR×${qr}</span>`] : [])
+        .join('');
+      return { html: `<div class="ev ev-block"><div class="ev-title">${s.icon}</div>${names}</div>` };
+    }
     // Day view has room for phone numbers and a status label.
     const rows = trip.riders
-      .map((r) => {
-        const state = payState(trip, r, now);
+      .map((r, i) => {
         const phone = r.phone ? ` <span class="ev-phone">${escapeHtml(formatPhone(r.phone))}</span>` : '';
-        return `<div class="ev-row pay-${state}"><span class="ev-row-name">${escapeHtml(r.name)}${phone}</span><span class="ev-tag">${PAY_LABEL[state]}</span></div>`;
+        return `<div class="ev-row pay-${states[i]}"><span class="ev-row-name">${escapeHtml(r.name)}${phone}</span><span class="ev-tag">${PAY_LABEL[states[i]]}</span></div>`;
       })
       .concat(qr ? [`<div class="ev-row pay-qr"><span class="ev-row-name">🚗 ${qrLabel}</span><span class="ev-tag">In app</span></div>`] : [])
       .join('');
-    const viewType = arg.view.type;
-    const html =
-      viewType === 'dayGridMonth'
-        ? `<div class="ev"><span class="ev-icon">${s.icon}</span><span class="ev-names">${pills}</span></div>`
-        : `<div class="ev ev-block"><div class="ev-title">${s.icon} <span class="ev-label">${s.label} · </span>${tripCount(trip)}</div><div class="ev-names">${viewType === 'timeGridDay' ? rows : pills}</div></div>`;
-    return { html };
+    return {
+      html: `<div class="ev ev-block"><div class="ev-title">${s.icon} ${s.label} · ${tripCount(trip)}</div><div class="ev-names">${rows}</div></div>`,
+    };
+  }
+
+  /** Tap a day or a ride: the day popup with Morning and Evening. */
+  protected readonly tripCount = tripCount;
+
+  protected state(trip: Trip, r: Trip['riders'][number]): PayState {
+    return payState(trip, r);
+  }
+
+  protected openDay(date: string): void {
+    this.dayOpen.set(date);
+  }
+
+  protected editSlot(date: string, slot: TripSlot, trip: Trip | null): void {
+    this.dialog.set({ date, slot, trip: trip ?? undefined });
+  }
+
+  private onEventDrop(arg: EventDropArg): void {
+    const trip = arg.event.extendedProps['trip'] as Trip;
+    const to = toIsoDate(arg.event.start!);
+    if (to === trip.date) {
+      arg.revert(); // moved within the same day (Week view): snap back to its time
+      return;
+    }
+    const slotName = trip.slot === 'MORNING' ? 'morning' : 'evening';
+    if (this.loaded().some((t) => t.id !== trip.id && t.date === to && t.slot === trip.slot)) {
+      arg.revert();
+      this.showToast(`${shortDate(to)} already has ${trip.slot === 'MORNING' ? 'a' : 'an'} ${slotName} ride`);
+      return;
+    }
+    this.moveTrip(trip, to, arg.revert);
+  }
+
+  private moveTrip(trip: Trip, to: string, revert?: () => void, isUndo = false): void {
+    const from = trip.date;
+    this.trips.move(trip.id, to).subscribe({
+      next: (moved) => {
+        this.loaded.update((list) => list.filter((t) => t.id !== trip.id).concat(moved));
+        const icon = SLOT_TIMES[trip.slot].icon;
+        const label = SLOT_TIMES[trip.slot].label;
+        this.showToast(
+          isUndo ? `${icon} ${label} ride is back on ${shortDate(to)}` : `Moved ${icon} ${label} ride to ${shortDate(to)}`,
+          isUndo ? undefined : () => this.moveTrip(moved, from, undefined, true),
+        );
+        this.reload();
+      },
+      error: (err) => {
+        revert?.();
+        this.showToast(errorMessage(err));
+      },
+    });
+  }
+
+  private showToast(text: string, undo?: () => void): void {
+    clearTimeout(this.toastTimer);
+    this.toast.set({ text, undo });
+    this.toastTimer = setTimeout(() => this.toast.set(null), 6000);
+  }
+
+  protected undo(): void {
+    const t = this.toast();
+    this.toast.set(null);
+    t?.undo?.();
   }
 
   private onEventClick(arg: EventClickArg): void {
     const trip = arg.event.extendedProps['trip'] as Trip;
-    this.dialog.set({ date: trip.date, slot: trip.slot, trip });
+    this.openDay(trip.date);
   }
 
+  /** Tapping a day never switches view: Week and Day open only from their buttons. */
   private onDateClick(arg: DateClickArg): void {
-    const api = arg.view.calendar;
-    if (arg.view.type === 'dayGridMonth') {
-      api.changeView('timeGridDay', arg.date);
-      return;
-    }
-    const slot: TripSlot = arg.date.getHours() >= 13 ? 'EVENING' : 'MORNING';
-    const date = toIsoDate(arg.date);
-    const existing = this.loaded().find((t) => t.date === date && t.slot === slot);
-    this.dialog.set({ date, slot, trip: existing });
+    this.openDay(toIsoDate(arg.date));
   }
 
   private onDatesSet(arg: DatesSetArg): void {
@@ -171,6 +260,12 @@ export class DashboardPage {
       },
     });
   }
+}
+
+/** "Thu 17 Dec" */
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 }
 
 function escapeHtml(s: string): string {

@@ -72,6 +72,21 @@ public class TripService {
         return TripResponse.of(trip);
     }
 
+    /** Moves a trip to another day. Riders, Morning/Evening and who has paid stay the same. */
+    @Transactional
+    public TripResponse move(Long userId, Long id, LocalDate date) {
+        Trip trip = find(userId, id);
+        if (trip.getDate().equals(date)) return TripResponse.of(trip);
+        trips.findByOwnerIdAndDateAndSlot(userId, date, trip.getSlot()).ifPresent(other -> {
+            String slot = trip.getSlot() == TripSlot.MORNING ? "a morning" : "an evening";
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH))
+                            + " already has " + slot + " ride");
+        });
+        trip.setDate(date);
+        return TripResponse.of(trip);
+    }
+
     /** Marks a named rider on the trip as paid or not paid. */
     @Transactional
     public TripResponse setPaid(Long userId, Long id, PaymentRequest req) {

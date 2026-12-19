@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Observable, defer, throwError } from 'rxjs';
+import { Observable, defer, throwError, firstValueFrom } from 'rxjs';
 import { Rider, RiderRef, Trip, TripRequest, TripSlot } from './models';
 import { normalizePhone } from './phone';
 import { FriendlyError, TripService } from './trip.service';
@@ -100,6 +100,22 @@ export class ClaudeDbTripService extends TripService {
     return defer(async () => {
       const db = await this.db();
       await timed(db.doc(`trips/${String(id)}`).delete());
+    });
+  }
+
+  move(id: Trip['id'], date: string): Observable<Trip> {
+    return defer(async () => {
+      const db = await this.db();
+      const [snap, dir] = await Promise.all([timed(db.doc(`trips/${String(id)}`).get()), this.directory(db)]);
+      const trip = toTrip(snap, dir);
+      if (!trip) throw new FriendlyError('Trip not found');
+      const req: TripRequest = {
+        date,
+        slot: trip.slot,
+        riders: trip.riders.map((r) => ({ name: r.name, phone: r.phone })),
+        quickRide: trip.quickRide,
+      };
+      return await firstValueFrom(this.update(id, req));
     });
   }
 
