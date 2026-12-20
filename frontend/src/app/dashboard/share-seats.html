@@ -49,8 +49,14 @@
           </div>
         }
       </div>
-      @if (legs()[slot].withSeats && takenHint(slot)) {
-        <small class="hint">{{ takenHint(slot) }}</small>
+      @if (taken()[slot].length) {
+        <div class="riders">
+          Already riding:
+          @for (r of taken()[slot]; track $index) {
+            <i class="ini pay-{{ r.state }}">{{ r.letter }}</i>
+          }
+          <span>{{ seatsHint(slot) }}</span>
+        </div>
       }
     </div>
   }
@@ -61,9 +67,34 @@
   </div>
   <pre class="preview">{{ message() }}</pre>
 
-  <a class="btn wa" [href]="link()" target="_blank" rel="noopener">Send to {{ group }}</a>
+  @if (groupLink()) {
+    <a class="btn wa" [href]="link()" target="_blank" rel="noopener" (click)="onSend()">
+      Open {{ group }}<small>Message is copied · paste it in the group</small>
+    </a>
+  } @else {
+    <a class="btn wa" [href]="link()" target="_blank" rel="noopener">Send to {{ group }}</a>
+  }
+
+  @if (editingLink()) {
+    <div class="glink edit">
+      <input #gl type="url" inputmode="url" placeholder="https://chat.whatsapp.com/…" aria-label="Group invite link" [value]="groupLink()" />
+      <button type="button" class="link" (click)="saveLink(gl.value)">Save</button>
+      <button type="button" class="link" (click)="editingLink.set(false); linkError.set(false)">Cancel</button>
+    </div>
+    @if (linkError()) {
+      <small class="err">That isn't a group invite link (it starts with https://chat.whatsapp.com/).</small>
+    }
+  } @else if (groupLink()) {
+    <div class="glink">✅ Group link saved <button type="button" class="link" (click)="editingLink.set(true)">Change</button></div>
+  }
+
   <p class="small-hint">
-    WhatsApp opens with the message typed. Choose <b>{{ group }}</b> and tap Send.
+    @if (groupLink()) {
+      The group opens: tap the message box, <b>Paste</b>, then Send.
+    } @else {
+      WhatsApp opens with the message typed. Choose <b>{{ group }}</b> (under Frequently contacted) and tap Send.
+      <button type="button" class="link" (click)="editingLink.set(true)">Have the group's invite link?</button>
+    }
     Places and times you change are remembered. <button type="button" class="link" (click)="reset()">Reset to default</button>
   </p>
 </section>

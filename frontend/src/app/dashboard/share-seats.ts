@@ -1,11 +1,30 @@
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
-import { AuthService } from '../core/auth.service';
-import { TripSlot } from '../core/models';
+import { Component, OnInit, computed, input, output, signal } from '@angular/core';
+import { Trip, TripSlot } from '../core/models';
+import { PayState, payState } from '../core/payment';
 
-/** The WhatsApp group the message is meant for (WhatsApp lets you pick it; apps can't). */
+/** The WhatsApp group the message is meant for. */
 export const CARPOOL_GROUP = 'Cherthala CarPoolers 2026';
-const CAR_SEATS = 4;
+/** Seats offered when nobody is riding yet. */
+const CAR_SEATS = 3;
 const STORAGE_KEY = 'ride-tracker.share-seats';
+const GROUP_LINK_KEY = 'ride-tracker.group-link';
+
+/** One person on a ride: first letter of the name and payment colour (Q = Quick Ride). */
+export interface RiderLetter {
+  letter: string;
+  state: PayState | 'qr';
+}
+
+export function riderLetters(trip: Trip, now: Date): RiderLetter[] {
+  return trip.riders
+    .map((r): RiderLetter => ({ letter: (r.name.trim()[0] ?? '?').toUpperCase(), state: payState(trip, r, now) }))
+    .concat(Array.from({ length: Math.max(0, trip.quickRide) }, () => ({ letter: 'Q', state: 'qr' as const })));
+}
+
+/** A group invite link (chat.whatsapp.com/…) opens the group itself. */
+export function isGroupLink(url: string): boolean {
+  return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+\/?(\?.*)?$/.test(url.trim());
+}
 
 interface Leg {
   from: string;
@@ -30,11 +49,10 @@ type Choice = TripSlot | 'BOTH';
   styleUrl: './share-seats.css',
 })
 export class ShareSeatsDialog implements OnInit {
-  private readonly auth = inject(AuthService);
   readonly date = input.required<string>();
   readonly slot = input.required<TripSlot>();
   /** People already on each ride, to work out the seats left. */
-  readonly taken = input<Record<TripSlot, number>>({ MORNING: 0, EVENING: 0 });
+  readonly taken = input<Record<TripSlot, RiderLetter[]>>({ MORNING: [], EVENING: [] });
   readonly closed = output<void>();
 
   protected readonly group = CARPOOL_GROUP;
@@ -44,6 +62,10 @@ export class ShareSeatsDialog implements OnInit {
     EVENING: this.leg('EVENING'),
   });
   protected readonly copied = signal(false);
+  /** Saved invite link of the group (optional; only group admins may be able to get one). */
+  protected readonly groupLink = signal(localStorage.getItem(GROUP_LINK_KEY) ?? '');
+  protected readonly editingLink = signal(false);
+  protected readonly linkError = signal(false);
 
   protected readonly shown = computed<TripSlot[]>(() =>
     this.choice() === 'BOTH' ? ['MORNING', 'EVENING'] : [this.choice() as TripSlot],
@@ -65,19 +87,20 @@ export class ShareSeatsDialog implements OnInit {
       const slot = this.choice() as TripSlot;
       lines.push(...block(slot, slot === 'MORNING' ? '🌅 Morning ride' : '🌙 Evening ride'));
     }
-    lines.push('', `Reply here if you'd like to join! – ${this.auth.username()}`);
     return lines.join('\n');
   });
 
-  /** No phone number: WhatsApp opens its chat list so you can pick the group. */
-  protected readonly link = computed(() => `https://wa.me/?text=${encodeURIComponent(this.message())}`);
+  /** With the group link the group opens (message copied to paste); otherwise WhatsApp's Send to list. */
+  protected readonly link = computed(() =>
+    this.groupLink() ? this.groupLink() : `https://wa.me/?text=${encodeURIComponent(this.message())}`,
+  );
 
   ngOnInit(): void {
     this.choice.set(this.slot());
     const t = this.taken();
     this.legs.update((l) => ({
-      MORNING: { ...l.MORNING, seats: Math.max(0, CAR_SEATS - t.MORNING) },
-      EVENING: { ...l.EVENING, seats: Math.max(0, CAR_SEATS - t.EVENING) },
+      MORNING: { ...l.MORNING, seats: Math.max(0, CAR_SEATS - t.MORNING.length) },
+      EVENING: { ...l.EVENING, seats: Math.max(0, CAR_SEATS - t.EVENING.length) },
     }));
   }
 
@@ -86,9 +109,27 @@ export class ShareSeatsDialog implements OnInit {
     return slot === 'MORNING' ? '🌅 Going (morning)' : '🌙 Return (evening)';
   }
 
-  protected takenHint(slot: TripSlot): string {
-    const n = this.taken()[slot];
-    return n ? `${CAR_SEATS} seats − ${n} already riding` : '';
+  protected seatsHint(slot: TripSlot): string {
+    const n = this.taken()[slot].length;
+    return `${n} · ${CAR_SEATS} − ${n} = ${Math.max(0, CAR_SEATS - n)} seats`;
+  }
+
+  /** Group link mode: copy the message first so it can be pasted in the group. */
+  protected onSend(): void {
+    if (this.groupLink()) void this.copy();
+  }
+
+  protected saveLink(value: string): void {
+    const v = value.trim();
+    if (v && !isGroupLink(v)) {
+      this.linkError.set(true);
+      return;
+    }
+    if (v) localStorage.setItem(GROUP_LINK_KEY, v);
+    else localStorage.removeItem(GROUP_LINK_KEY);
+    this.groupLink.set(v);
+    this.linkError.set(false);
+    this.editingLink.set(false);
   }
 
   protected set<K extends keyof Leg>(slot: TripSlot, key: K, value: Leg[K]): void {

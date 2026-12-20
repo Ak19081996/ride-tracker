@@ -188,6 +188,24 @@ input:focus {
 .fc .pd.pay-paid { background: var(--pay-paid); }
 .fc .pd.pay-upcoming { background: #eab308; }
 .fc .pd.pay-qr { background: #94a3b8; }
+/* Month: each rider's first letter, coloured by payment */
+.fc .pl {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 8.5px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  color: #fff;
+}
+.fc .pl.pay-due { background: var(--pay-due); }
+.fc .pl.pay-paid { background: var(--pay-paid); }
+.fc .pl.pay-upcoming { background: #eab308; }
+.fc .pl.pay-qr { background: #94a3b8; }
 /* Week: every name with its dot */
 .fc .ev-block {
   flex-direction: column;

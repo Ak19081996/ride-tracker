@@ -215,3 +215,57 @@ label.check input {
 .small-hint .link {
   font-size: 12.5px;
 }
+.riders {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ini {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  color: #fff;
+}
+.ini.pay-paid { background: var(--pay-paid); }
+.ini.pay-due { background: var(--pay-due); }
+.ini.pay-upcoming { background: #eab308; }
+.ini.pay-qr { background: #94a3b8; }
+.btn.wa small {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  opacity: 0.9;
+}
+.glink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+}
+.glink.edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px;
+  font-size: 16px;
+}
+.err {
+  display: block;
+  color: var(--pay-due);
+  margin-top: 4px;
+}

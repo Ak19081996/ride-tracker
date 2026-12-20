@@ -20,7 +20,7 @@ import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 import { NavTabs } from '../core/nav-tabs';
-import { ShareSeatsDialog } from './share-seats';
+import { RiderLetter, ShareSeatsDialog, riderLetters } from './share-seats';
 
 /** Where each trip is drawn in the week/day views. */
 const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; label: string }> = {
@@ -49,7 +49,9 @@ export class DashboardPage {
   /** The day popup: Morning and Evening for one date. */
   protected readonly dayOpen = signal<string | null>(null);
   /** The "Share seats" popup for one day. */
-  protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, number> } | null>(null);
+  protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, RiderLetter[]> } | null>(
+    null,
+  );
   protected readonly toast = signal<{ text: string; undo?: () => void } | null>(null);
   private toastTimer?: ReturnType<typeof setTimeout>;
   protected readonly formatPhone = formatPhone;
@@ -145,8 +147,12 @@ export class DashboardPage {
       states.map((st) => `<i class="pd pay-${st}"></i>`).join('') + '<i class="pd pay-qr"></i>'.repeat(qr);
     const viewType = arg.view.type;
     if (viewType === 'dayGridMonth') {
+      // Count, then each rider's first letter coloured by payment (Q = Quick Ride).
+      const letters = riderLetters(trip, now)
+        .map((l) => `<i class="pl pay-${l.state}">${escapeHtml(l.letter)}</i>`)
+        .join('');
       return {
-        html: `<div class="ev ev-month" title="${escapeHtml(tripPeople(trip).join(', '))}"><span class="ev-top">${s.icon}<b>${tripCount(trip)}</b></span><span class="ev-dots">${dots}</span></div>`,
+        html: `<div class="ev ev-month" title="${escapeHtml(tripPeople(trip).join(', '))}"><span class="ev-top">${s.icon}<b>${tripCount(trip)}</b></span><span class="ev-dots">${letters}</span></div>`,
       };
     }
     if (viewType === 'timeGridWeek') {
@@ -181,11 +187,12 @@ export class DashboardPage {
   }
 
   protected openShare(date: string, slot: TripSlot): void {
-    const count = (s: TripSlot) => {
+    const now = new Date();
+    const riders = (s: TripSlot) => {
       const t = this.loaded().find((x) => x.date === date && x.slot === s);
-      return t ? tripCount(t) : 0;
+      return t ? riderLetters(t, now) : [];
     };
-    this.share.set({ date, slot, taken: { MORNING: count('MORNING'), EVENING: count('EVENING') } });
+    this.share.set({ date, slot, taken: { MORNING: riders('MORNING'), EVENING: riders('EVENING') } });
   }
 
   protected editSlot(date: string, slot: TripSlot, trip: Trip | null): void {
