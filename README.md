@@ -13,6 +13,7 @@ A small app for logging car-pool rides to work: which day, morning or evening, a
 ## Features (v1)
 
 - **Login page** with **Create an account**: mobile number, username, password and confirm password. There's no minimum length; the limits are 255 characters for the username and 1000 for the password, which only protect the server. Usernames are not case-sensitive; passwords are.
+- **Auto log out after 30 minutes idle**: with no taps, typing or scrolling for 30 minutes (including while the app is closed), you are logged out and the login page says why.
 - **Each account sees only its own trips and riders.**
 - **Quick Ride or WhatsApp**: a new trip starts as one Quick Ride rider, so most trips are just Save. Quick Ride riders pay in the Quick Ride app, so only a count is kept (no name or phone). Riders who joined on WhatsApp are added by name, with an optional phone, so you remember to collect from them.
 - **Payments page**: every trip, newest first, grouped by date with Morning and Evening and how many rode. Each WhatsApp rider has a button: tap **Need to pay** to mark them **Paid**, tap again to undo. Quick Ride riders show only as a count. Filter to **Need to pay** to see who still owes.

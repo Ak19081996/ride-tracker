@@ -17,6 +17,7 @@ export class LoginPage {
   protected readonly password = signal('');
   protected readonly loading = signal(false);
   protected readonly error = signal('');
+  protected readonly idle = this.auth.loggedOutIdle;
 
   protected submit(event: Event): void {
     event.preventDefault();

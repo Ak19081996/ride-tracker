@@ -17,12 +17,19 @@ interface LoginResponse {
 }
 
 const STORAGE_KEY = 'ride-tracker.session';
+const LAST_ACTIVE_KEY = 'ride-tracker.last-active';
+/** Log out after this long with no taps, typing or scrolling (also while the app is closed). */
+export const IDLE_LIMIT_MS = 30 * 60 * 1000;
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'] as const;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly session = signal<LoginResponse | null>(this.restore());
+  /** Set when the app logged you out for being idle, so the login page can say why. */
+  readonly loggedOutIdle = signal(false);
+  private lastSaved = 0;
 
   readonly username = computed(() => this.session()?.username ?? '');
   readonly isAdmin = computed(() => this.session()?.role === 'ADMIN');
@@ -45,8 +52,61 @@ export class AuthService {
       );
   }
 
+  constructor() {
+    if (typeof window === 'undefined') return;
+    if (this.session() && this.idleTooLong()) {
+      this.clear();
+      this.loggedOutIdle.set(true);
+    }
+    const onActivity = () => this.markActive();
+    for (const e of ACTIVITY_EVENTS) window.addEventListener(e, onActivity, { passive: true, capture: true });
+    // Coming back to the app (iPhone home screen, another tab): check before anything else.
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') this.checkIdle();
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('pageshow', onReturn);
+    window.addEventListener('focus', onReturn);
+    setInterval(() => this.checkIdle(), 30 * 1000);
+  }
+
+  /** Logs out and shows the login page once there has been no activity for 30 minutes. */
+  checkIdle(): void {
+    if (this.session() && this.idleTooLong()) {
+      this.loggedOutIdle.set(true);
+      this.logout();
+    }
+  }
+
+  private idleTooLong(): boolean {
+    const last = Number(localStorage.getItem(LAST_ACTIVE_KEY));
+    // Sessions saved before this check existed have no time: count them as active now.
+    if (!last) {
+      this.markActive(true);
+      return false;
+    }
+    return Date.now() - last > IDLE_LIMIT_MS;
+  }
+
+  /** Remembers the last activity (written at most every 15 s; other tabs share it). */
+  private markActive(force = false): void {
+    if (!this.session()) return;
+    const now = Date.now();
+    if (!force && now - this.lastSaved < 15_000) return;
+    // A tap after a long sleep must not count: check first.
+    if (!force && this.idleTooLong()) {
+      this.checkIdle();
+      return;
+    }
+    this.lastSaved = now;
+    localStorage.setItem(LAST_ACTIVE_KEY, String(now));
+  }
+
   private start(res: LoginResponse): void {
     if (res.role) this.roleChecked = true;
+    this.loggedOutIdle.set(false);
+    this.lastSaved = Date.now();
+    localStorage.setItem(LAST_ACTIVE_KEY, String(this.lastSaved));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(res));
     this.session.set(res);
   }
@@ -77,10 +137,15 @@ export class AuthService {
   }
 
   logout(): void {
+    this.clear();
+    this.router.navigateByUrl('/login');
+  }
+
+  private clear(): void {
     this.roleChecked = false;
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LAST_ACTIVE_KEY);
     this.session.set(null);
-    this.router.navigateByUrl('/login');
   }
 
   private restore(): LoginResponse | null {

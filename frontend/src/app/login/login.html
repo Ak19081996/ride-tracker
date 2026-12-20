@@ -3,6 +3,9 @@
     <div class="logo" aria-hidden="true">🚗</div>
     <h1>Ride Tracker</h1>
     <p class="sub">Log who rode with you, every day.</p>
+    @if (idle()) {
+      <p class="notice" role="status">You were logged out after 30 minutes without activity. Please log in again.</p>
+    }
 
     <label for="username">Username</label>
     <input
