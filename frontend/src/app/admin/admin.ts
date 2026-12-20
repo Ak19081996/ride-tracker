@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService, Role } from '../core/auth.service';
 import { formatPhone } from '../core/phone';
+import { NavTabs } from '../core/nav-tabs';
 import { errorMessage } from '../core/trip.service';
 
 interface AdminUser {
@@ -18,7 +19,7 @@ interface AdminUser {
 /** Admins only: every account, add users and set passwords. */
 @Component({
   selector: 'app-admin',
-  imports: [],
+  imports: [NavTabs],
   templateUrl: './admin.html',
   styleUrls: ['../dashboard/dashboard.css', '../people/people.css', './admin.css'],
 })

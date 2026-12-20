@@ -18,6 +18,11 @@ export const routes: Routes = [
     loadComponent: () => import('./admin/admin').then((m) => m.AdminPage),
   },
   {
+    path: 'admin/act-as',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./admin/act-as/act-as').then((m) => m.ActAsPage),
+  },
+  {
     path: 'people',
     canActivate: [authGuard],
     loadComponent: () => import('./people/people').then((m) => m.PeoplePage),

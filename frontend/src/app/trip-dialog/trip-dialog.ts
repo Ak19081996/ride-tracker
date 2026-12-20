@@ -53,6 +53,12 @@ export class TripDialog implements OnInit {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly confirmDelete = signal(false);
+  /** Shown when someone taps a rider who has paid (they can't be taken off). */
+  protected readonly lockNote = signal('');
+  /** Riders who have paid for the trip being edited: they stay on it (paid is final). */
+  protected readonly paidNames = computed(
+    () => new Set((this.editing()?.riders ?? []).filter((r) => r.paid).map((r) => r.name.toLowerCase())),
+  );
   private readonly knownRiders = signal<Rider[]>([]);
 
   /** Everyone on the trip so far, e.g. "Arun, Priya, Quick Ride ×2". */
@@ -79,7 +85,8 @@ export class TripDialog implements OnInit {
     const saved = this.knownRiders()
       .filter((r) => !q || r.name.toLowerCase().includes(q) || chosen.has(r.name.toLowerCase()))
       .map((r) => ({ name: r.name, phone: r.phone ?? null, selected: chosen.has(r.name.toLowerCase()) }));
-    return [...extra, ...saved];
+    const paid = this.paidNames();
+    return [...extra, ...saved].map((p) => ({ ...p, locked: p.selected && paid.has(p.name.toLowerCase()) }));
   });
 
   /** The saved phone of the person whose name is being typed, shown as a hint. */
@@ -173,6 +180,11 @@ export class TripDialog implements OnInit {
   /** Tap a person to add them to the trip, tap again to take them off. */
   protected togglePick(name: string): void {
     const key = name.toLowerCase();
+    if (this.paidNames().has(key) && this.riders().some((r) => r.name.toLowerCase() === key)) {
+      this.lockNote.set(`🔒 ${name} has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.`);
+      return;
+    }
+    this.lockNote.set('');
     if (this.riders().some((r) => r.name.toLowerCase() === key)) {
       this.riders.update((list) => list.filter((r) => r.name.toLowerCase() !== key));
     } else {
@@ -223,7 +235,7 @@ export class TripDialog implements OnInit {
 
   protected remove(): void {
     const trip = this.editing();
-    if (!trip) return;
+    if (!trip || this.paidNames().size) return;
     if (!this.confirmDelete()) {
       this.confirmDelete.set(true);
       return;

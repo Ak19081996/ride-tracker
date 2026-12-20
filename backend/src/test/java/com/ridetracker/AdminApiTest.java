@@ -140,4 +140,35 @@ class AdminApiTest {
         // The name is free again
         register("Arun", "y");
     }
+
+    @Test
+    void adminCanSeeAUsersRidesAndOnlyMarkThemNotPaid() throws Exception {
+        String admin = login("driver", "secret123");
+        String arun = register("arun", "pw");
+        long arunId = idOf(admin, "arun");
+        long trip = body(as(arun, post("/api/trips"),
+                "{\"date\":\"2026-12-14\",\"slot\":\"MORNING\",\"riders\":[\"Priya\",\"Rahul\"]}")
+                .andExpect(status().isCreated())).get("id").asLong();
+        as(arun, put("/api/trips/" + trip + "/paid"), "{\"name\":\"Priya\",\"paid\":true}").andExpect(status().isOk());
+        // The user can't undo it
+        as(arun, put("/api/trips/" + trip + "/paid"), "{\"name\":\"Priya\",\"paid\":false}").andExpect(status().isForbidden());
+
+        // The admin sees Arun's rides
+        as(admin, get("/api/admin/users/" + arunId + "/trips?from=2026-12-01&to=2026-12-31"), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].riders[0].name").value("Priya"))
+                .andExpect(jsonPath("$[0].riders[0].paid").value(true));
+        // ...can only set back to not paid
+        as(admin, put("/api/admin/users/" + arunId + "/trips/" + trip + "/paid"), "{\"name\":\"Rahul\",\"paid\":true}")
+                .andExpect(status().isBadRequest());
+        as(admin, put("/api/admin/users/" + arunId + "/trips/" + trip + "/paid"), "{\"name\":\"Priya\",\"paid\":false}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.riders[0].paid").value(false));
+        // A trip id from another user is not found
+        as(admin, put("/api/admin/users/" + idOf(admin, "driver") + "/trips/" + trip + "/paid"), "{\"name\":\"Priya\",\"paid\":false}")
+                .andExpect(status().isNotFound());
+        // Ordinary users can't use it
+        as(arun, get("/api/admin/users/" + arunId + "/trips?from=2026-12-01&to=2026-12-31"), "")
+                .andExpect(status().isForbidden());
+    }
 }

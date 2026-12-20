@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, input, output, signal } from '@angular/core';
-import { Trip, TripSlot } from '../core/models';
-import { PayState, payState } from '../core/payment';
+import { TripSlot } from '../core/models';
+import { RiderLetter } from '../core/month-event';
 
 /** The WhatsApp group the message is meant for. */
 export const CARPOOL_GROUP = 'Cherthala CarPoolers 2026';
@@ -8,18 +8,6 @@ export const CARPOOL_GROUP = 'Cherthala CarPoolers 2026';
 const CAR_SEATS = 3;
 const STORAGE_KEY = 'ride-tracker.share-seats';
 const GROUP_LINK_KEY = 'ride-tracker.group-link';
-
-/** One person on a ride: first letter of the name and payment colour (Q = Quick Ride). */
-export interface RiderLetter {
-  letter: string;
-  state: PayState | 'qr';
-}
-
-export function riderLetters(trip: Trip, now: Date): RiderLetter[] {
-  return trip.riders
-    .map((r): RiderLetter => ({ letter: (r.name.trim()[0] ?? '?').toUpperCase(), state: payState(trip, r, now) }))
-    .concat(Array.from({ length: Math.max(0, trip.quickRide) }, () => ({ letter: 'Q', state: 'qr' as const })));
-}
 
 /** A group invite link (chat.whatsapp.com/…) opens the group itself. */
 export function isGroupLink(url: string): boolean {

@@ -169,11 +169,20 @@ class TripApiTest {
                 .andExpect(jsonPath("$.riders[0].paid").value(true))
                 .andExpect(jsonPath("$.riders[1].paid").value(false));
 
-        // Back to not paid
+        // Paid is final: it can't be set back to not paid here (only an admin can)
         mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Arun\",\"paid\":false}"))
-                .andExpect(jsonPath("$.riders[0].paid").value(false));
+                .andExpect(status().isForbidden());
+
+        // ...and a paid rider can't be removed from the trip
+        mvc.perform(put("/api/trips/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-20\",\"slot\":\"MORNING\",\"riders\":[\"Rahul\"]}"))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/trips?from=2026-12-20&to=2026-12-20").header("Authorization", token))
+                .andExpect(jsonPath("$[0].riders[*].name", contains("Arun", "Rahul")))
+                .andExpect(jsonPath("$[0].riders[0].paid").value(true));
 
         // Someone not on the trip
         mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
@@ -181,13 +190,9 @@ class TripApiTest {
                         .content("{\"name\":\"Priya\",\"paid\":true}"))
                 .andExpect(status().isNotFound());
 
-        // Deleting a trip with payments works
-        mvc.perform(put("/api/trips/" + id + "/paid").header("Authorization", token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Rahul\",\"paid\":true}"))
-                .andExpect(status().isOk());
+        // A trip someone has paid for can't be deleted
         mvc.perform(delete("/api/trips/" + id).header("Authorization", token))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isConflict());
     }
 
     @Test

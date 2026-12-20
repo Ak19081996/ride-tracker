@@ -80,9 +80,11 @@ export class ClaudeDbTripService extends TripService {
       const oldRef = db.doc(`trips/${String(id)}`);
       const old = await timed(oldRef.get());
       const createdAt = (old.data()?.['createdAt'] as string) ?? new Date().toISOString();
-      // Keep "paid" only for riders still on the trip.
+      // Paid is final: someone who has paid stays on the trip.
       const names = new Set(body.riders.map((r) => r.name.toLowerCase()));
-      const paid = paidNames(old.data()).filter((n) => names.has(n));
+      const paid = paidNames(old.data());
+      const dropped = paid.find((n) => !names.has(n));
+      if (dropped) throw new FriendlyError(`${dropped} has paid for this ride, so they can't be removed.`);
       const newId = docId(body.date, body.slot);
       if (newId === String(id)) {
         await timed(oldRef.set({ ...stored(body, paid), createdAt }));
@@ -99,7 +101,11 @@ export class ClaudeDbTripService extends TripService {
   delete(id: Trip['id']): Observable<void> {
     return defer(async () => {
       const db = await this.db();
-      await timed(db.doc(`trips/${String(id)}`).delete());
+      const ref = db.doc(`trips/${String(id)}`);
+      if (paidNames((await timed(ref.get())).data()).length) {
+        throw new FriendlyError("Can't delete this ride: someone has paid for it.");
+      }
+      await timed(ref.delete());
     });
   }
 
@@ -130,7 +136,7 @@ export class ClaudeDbTripService extends TripService {
       if (!trip.riders.some((r) => r.name.toLowerCase() === key)) throw new FriendlyError(`${name} isn't on this trip`);
       const set = new Set(paidNames(snap.data()));
       if (paid) set.add(key);
-      else set.delete(key);
+      else if (set.has(key)) throw new FriendlyError(`${name} has already paid. Paid can't be changed back.`);
       await timed(ref.set({ ...snap.data(), paid: [...set] }));
       return { ...trip, riders: trip.riders.map((r) => ({ ...r, paid: set.has(r.name.toLowerCase()) })) };
     });

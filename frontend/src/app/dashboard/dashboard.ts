@@ -20,13 +20,9 @@ import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 import { NavTabs } from '../core/nav-tabs';
-import { RiderLetter, ShareSeatsDialog, riderLetters } from './share-seats';
+import { ShareSeatsDialog } from './share-seats';
+import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
 
-/** Where each trip is drawn in the week/day views. */
-const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; label: string }> = {
-  MORNING: { start: '08:00', end: '10:00', icon: '🌅', label: 'Morning' },
-  EVENING: { start: '17:00', end: '19:00', icon: '🌙', label: 'Evening' },
-};
 
 @Component({
   selector: 'app-dashboard',
@@ -57,6 +53,11 @@ export class DashboardPage {
   protected readonly formatPhone = formatPhone;
   protected readonly payLabel = PAY_LABEL;
   protected readonly slots: TripSlot[] = ['MORNING', 'EVENING'];
+
+  /** Seats can be shared for today and later days only. */
+  protected isPast(date: string): boolean {
+    return date < toIsoDate(new Date());
+  }
   protected readonly slotInfo = SLOT_TIMES;
 
   protected readonly day = computed(() => {
@@ -147,13 +148,7 @@ export class DashboardPage {
       states.map((st) => `<i class="pd pay-${st}"></i>`).join('') + '<i class="pd pay-qr"></i>'.repeat(qr);
     const viewType = arg.view.type;
     if (viewType === 'dayGridMonth') {
-      // Count, then each rider's first letter coloured by payment (Q = Quick Ride).
-      const letters = riderLetters(trip, now)
-        .map((l) => `<i class="pl pay-${l.state}">${escapeHtml(l.letter)}</i>`)
-        .join('');
-      return {
-        html: `<div class="ev ev-month" title="${escapeHtml(tripPeople(trip).join(', '))}"><span class="ev-top">${s.icon}<b>${tripCount(trip)}</b></span><span class="ev-dots">${letters}</span></div>`,
-      };
+      return { html: monthEventHtml(trip, now) };
     }
     if (viewType === 'timeGridWeek') {
       const names = trip.riders
@@ -187,6 +182,7 @@ export class DashboardPage {
   }
 
   protected openShare(date: string, slot: TripSlot): void {
+    if (this.isPast(date)) return;
     const now = new Date();
     const riders = (s: TripSlot) => {
       const t = this.loaded().find((x) => x.date === date && x.slot === s);
@@ -286,6 +282,3 @@ function shortDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}

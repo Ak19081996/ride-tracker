@@ -112,7 +112,9 @@
               </span>
             </div>
             @if (statsFor(p).due) {
-              <span class="owe due">{{ statsFor(p).due }} to pay</span>
+              <button type="button" class="owe due tap" [attr.aria-label]="'Mark ' + p.name + '\'s rides as paid'" (click)="openMarkPaid(p)">
+                {{ statsFor(p).due }} to pay ›
+              </button>
             } @else if (statsFor(p).upcoming) {
               <span class="owe upcoming">{{ statsFor(p).upcoming }} upcoming</span>
             } @else if (statsFor(p).rides) {
@@ -132,6 +134,10 @@
     </section>
   }
 </main>
+
+@if (markPaid(); as m) {
+  <app-mark-paid-dialog [name]="m.name" [rides]="m.rides" (done)="onPaid($event)" (closed)="markPaid.set(null)" />
+}
 
 @if (remind(); as r) {
   <app-remind-dialog [name]="r.name" [phone]="r.phone" [rides]="r.rides" (closed)="remind.set(null)" />

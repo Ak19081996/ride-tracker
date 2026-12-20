@@ -1,0 +1,81 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <div class="who">
+    <span class="user">{{ auth.username() }}</span>
+    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+  </div>
+</header>
+<app-nav-tabs />
+
+<main class="page">
+  <label class="pick-label" for="act-user">User</label>
+  <select id="act-user" class="user-select" [value]="userId() ?? ''" (change)="pick($any($event.target).value)">
+    <option value="">Choose a user…</option>
+    @for (u of users(); track u.id) {
+      <option [value]="u.id">{{ u.username }}{{ u.mobile ? ' · ' + formatPhone(u.mobile) : '' }}{{ u.role === 'ADMIN' ? ' (admin)' : '' }}</option>
+    }
+  </select>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (user(); as u) {
+    <p class="banner">👤 Viewing <b>{{ u.username }}</b>'s rides. Tap a day to change Paid back to Need to pay.</p>
+    <section class="calendar-card" [class.busy]="loading()">
+      <full-calendar [options]="options()" />
+    </section>
+  } @else {
+    <p class="empty-pick">Choose a user to see their rides in a Month calendar.</p>
+  }
+</main>
+
+@if (day(); as d) {
+  <div class="day-layer">
+    <div class="backdrop" (click)="closeDay()"></div>
+    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="act-day-title">
+      <div class="day-head">
+        <h2 id="act-day-title">{{ user()?.username }} · {{ d.label }}</h2>
+        <button type="button" class="icon-btn" aria-label="Close" (click)="closeDay()">✕</button>
+      </div>
+      @if (!d.MORNING && !d.EVENING) {
+        <p class="no-rides">No rides on this day.</p>
+      }
+      @for (slot of slots; track slot) {
+        @if (d[slot]; as trip) {
+          <article class="slot-card" [class.evening]="slot === 'EVENING'">
+            <div class="slot-head">
+              <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }} <small>· {{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</small></span>
+            </div>
+            @for (r of trip.riders; track r.name) {
+              <div class="who-line">
+                <span><b>{{ r.name }}</b></span>
+                @if (r.paid) {
+                  <button type="button" class="unpay" (click)="confirm.set({ trip: trip, name: r.name }); error.set('')">↩ Mark as not paid</button>
+                } @else {
+                  <span class="tag" [class]="'tag pay-' + state(trip, r)">{{ payLabel[state(trip, r)] }}</span>
+                }
+              </div>
+            }
+            @if (trip.quickRide) {
+              <div class="who-line">
+                <span>🚗 Quick Ride × {{ trip.quickRide }}</span>
+                <small>paid in app</small>
+              </div>
+            }
+          </article>
+        }
+      }
+      @if (confirm(); as c) {
+        <div class="confirm">
+          <b>Mark {{ c.name }} as not paid?</b>
+          <p>{{ user()?.username }}'s ride on {{ d.label }} · {{ slotInfo[c.trip.slot].icon }} {{ slotInfo[c.trip.slot].label }} goes back to Need to pay.</p>
+          <div class="confirm-btns">
+            <button type="button" class="btn ghost" [disabled]="busy()" (click)="confirm.set(null)">Cancel</button>
+            <button type="button" class="btn red" [disabled]="busy()" (click)="unpay()">{{ busy() ? 'Saving…' : 'Mark as not paid' }}</button>
+          </div>
+        </div>
+      }
+    </section>
+  </div>
+}

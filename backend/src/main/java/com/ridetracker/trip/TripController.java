@@ -61,11 +61,11 @@ public class TripController {
         return service.move(CurrentUser.id(jwt), id, req.date());
     }
 
-    /** Marks a WhatsApp rider on the trip as paid or not: { "name": "Arun", "paid": true } */
+    /** Marks a WhatsApp rider on the trip as paid: { "name": "Arun", "paid": true }. Paid can't be undone here. */
     @PutMapping("/{id}/paid")
     public TripResponse setPaid(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                                 @Valid @RequestBody PaymentRequest req) {
-        return service.setPaid(CurrentUser.id(jwt), id, req);
+        return service.setPaid(CurrentUser.id(jwt), id, req, false);
     }
 
     @DeleteMapping("/{id}")

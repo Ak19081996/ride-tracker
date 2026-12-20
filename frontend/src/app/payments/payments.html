@@ -83,11 +83,13 @@
                   class="pay"
                   [class.paid]="r.paid"
                   [class.upcoming]="state(trip, r) === 'upcoming'"
+                  [class.locked]="r.paid"
                   [attr.aria-pressed]="!!r.paid"
-                  [attr.aria-label]="r.name + (r.paid ? ' has paid. Tap to mark as need to pay' : ' needs to pay. Tap to mark as paid')"
+                  [attr.aria-disabled]="r.paid ? 'true' : null"
+                  [attr.aria-label]="r.name + (r.paid ? ' has paid. Paid cannot be changed back' : ' needs to pay. Tap to mark as paid')"
                   (click)="toggle(trip, r)"
                 >
-                  {{ r.paid ? '✓ Paid' : state(trip, r) === 'upcoming' ? 'Not paid yet' : 'Need to pay' }}
+                  {{ r.paid ? '✓ Paid 🔒' : state(trip, r) === 'upcoming' ? 'Not paid yet' : 'Need to pay' }}
                 </button>
                 </div>
               </div>
@@ -99,9 +101,13 @@
   }
 
   @if (!loading() && totals().trips) {
-    <p class="hint">Tap “💬 Remind” to send someone a WhatsApp message asking them to pay. Tap “Need to pay” (red) or “Not paid yet” (yellow, ride not taken yet) when someone pays. Tap again to undo. Quick Ride riders pay in the app.</p>
+    <p class="hint">Tap “💬 Remind” to send someone a WhatsApp message asking them to pay. Tap “Need to pay” (red) or “Not paid yet” (yellow, ride not taken yet) when someone pays. Paid can't be changed back; ask an admin if it was a mistake. Quick Ride riders pay in the app.</p>
   }
 </main>
+
+@if (markPaid(); as m) {
+  <app-mark-paid-dialog [name]="m.name" [rides]="m.rides" (done)="onPaid($event)" (closed)="markPaid.set(null)" />
+}
 
 @if (remind(); as r) {
   <app-remind-dialog [name]="r.name" [phone]="r.phone" [rides]="r.rides" (closed)="closeRemind()" />

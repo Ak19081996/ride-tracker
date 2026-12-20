@@ -1,0 +1,69 @@
+.pick-label {
+  display: block;
+  margin: 4px 2px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.user-select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.banner {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 13px;
+}
+.empty-pick,
+.no-rides {
+  margin: 16px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.calendar-card.busy {
+  opacity: 0.6;
+}
+.unpay {
+  padding: 5px 9px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--pay-due);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.confirm {
+  margin: 14px -4px 0;
+  padding: 14px 4px 0;
+  border-top: 1px solid var(--border);
+}
+.confirm p {
+  margin: 4px 0 10px;
+  color: #475569;
+  font-size: 14px;
+}
+.confirm-btns {
+  display: flex;
+  gap: 10px;
+}
+.confirm-btns .btn {
+  flex: 1;
+  padding: 12px;
+  font-weight: 700;
+}
+.btn.red {
+  border: none;
+  background: var(--pay-due);
+  color: #fff;
+}

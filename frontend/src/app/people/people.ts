@@ -8,6 +8,7 @@ import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { UnpaidRide, unpaidRides } from '../core/remind';
 import { RemindDialog } from '../core/remind-dialog';
+import { MarkPaidDialog, PayRide, ridesToPay } from '../core/mark-paid-dialog';
 
 interface PersonStats {
   rides: number;
@@ -18,7 +19,7 @@ interface PersonStats {
 /** The People list: save names and phone numbers, edit or remove them. */
 @Component({
   selector: 'app-people',
-  imports: [NavTabs, RemindDialog],
+  imports: [NavTabs, RemindDialog, MarkPaidDialog],
   templateUrl: './people.html',
   styleUrls: ['../dashboard/dashboard.css', './people.css'],
 })
@@ -89,6 +90,22 @@ export class PeoplePage implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** The "N to pay" popup: mark all, or chosen, rides as paid. */
+  protected readonly markPaid = signal<{ name: string; rides: PayRide[] } | null>(null);
+
+  protected openMarkPaid(p: Rider): void {
+    const rides = ridesToPay(this.trips(), p.name);
+    if (!rides.length) return;
+    this.error.set('');
+    this.markPaid.set({ name: p.name, rides });
+  }
+
+  protected onPaid(saved: Trip[]): void {
+    const byId = new Map(saved.map((t) => [t.id, t]));
+    this.trips.update((list) => list.map((t) => byId.get(t.id) ?? t));
+    this.markPaid.set(null);
   }
 
   protected statsFor(p: Rider): PersonStats {

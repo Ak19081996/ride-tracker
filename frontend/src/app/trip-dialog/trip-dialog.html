@@ -101,10 +101,16 @@
               type="button"
               class="pick"
               [class.on]="p.selected"
+              [class.locked]="p.locked"
               [attr.aria-pressed]="p.selected"
+              [attr.aria-label]="p.locked ? p.name + ' has paid and cannot be removed' : null"
               (click)="togglePick(p.name)"
             >
-              {{ p.selected ? '✓' : '+' }} {{ p.name }}
+              @if (p.locked) {
+                🔒 {{ p.name }} · paid
+              } @else {
+                {{ p.selected ? '✓' : '+' }} {{ p.name }}
+              }
               @if (p.phone) {
                 <span class="pick-phone">{{ formatPhone(p.phone) }}</span>
               }
@@ -115,6 +121,10 @@
         <p class="muted small">
           {{ peopleSearch().trim() ? 'No saved person matches.' : 'No saved people yet. Add someone new below.' }}
         </p>
+      }
+
+      @if (lockNote()) {
+        <p class="lock-note" role="status">{{ lockNote() }}</p>
       }
 
       <div class="or">or add someone new</div>
@@ -163,9 +173,15 @@
 
   <footer class="sheet-foot">
     @if (editing()) {
-      <button class="btn danger" type="button" [disabled]="busy()" (click)="remove()">
-        {{ confirmDelete() ? 'Tap again to delete' : 'Delete' }}
-      </button>
+      @if (paidNames().size; as n) {
+        <button class="btn locked-del" type="button" disabled>
+          🔒 Can't delete<small>{{ n }} {{ n === 1 ? 'rider has' : 'riders have' }} paid</small>
+        </button>
+      } @else {
+        <button class="btn danger" type="button" [disabled]="busy()" (click)="remove()">
+          {{ confirmDelete() ? 'Tap again to delete' : 'Delete' }}
+        </button>
+      }
     }
     <button class="btn primary" type="button" [disabled]="busy() || !!clash()" (click)="save()">
       {{ busy() ? 'Saving…' : editing() ? 'Save changes' : 'Save trip' }}

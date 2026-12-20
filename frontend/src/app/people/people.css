@@ -189,3 +189,11 @@ input {
   background: #f8fafc;
   color: #94a3b8;
 }
+
+button.owe.tap {
+  border: none;
+  font: inherit;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}

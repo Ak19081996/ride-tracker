@@ -62,13 +62,22 @@ public class TripService {
         trips.findByOwnerIdAndDateAndSlot(userId, req.date(), req.slot())
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw duplicate(req); });
+        List<Rider> newRiders = resolveRiders(owner, req);
+        // Paid is final: someone who has paid stays on the trip.
+        List<Long> keptIds = newRiders.stream().map(Rider::getId).toList();
+        trip.getRiders().stream()
+                .filter(r -> trip.getPaidRiderIds().contains(r.getId()) && !keptIds.contains(r.getId()))
+                .findFirst()
+                .ifPresent(r -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            r.getName() + " has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.");
+                });
         trip.setDate(req.date());
         trip.setSlot(req.slot());
         trip.getRiders().clear();
-        trip.getRiders().addAll(resolveRiders(owner, req));
+        trip.getRiders().addAll(newRiders);
         trip.setQuickRide(req.quickRideOrZero());
-        // Keep "paid" only for riders still on the trip.
-        trip.getPaidRiderIds().retainAll(trip.getRiders().stream().map(Rider::getId).toList());
+        trip.getPaidRiderIds().retainAll(keptIds);
         return TripResponse.of(trip);
     }
 
@@ -87,9 +96,12 @@ public class TripService {
         return TripResponse.of(trip);
     }
 
-    /** Marks a named rider on the trip as paid or not paid. */
+    /**
+     * Marks a named rider on the trip as paid. Paid is final for the trip's owner:
+     * only an admin (allowUnpay) can set it back to not paid.
+     */
     @Transactional
-    public TripResponse setPaid(Long userId, Long id, PaymentRequest req) {
+    public TripResponse setPaid(Long userId, Long id, PaymentRequest req, boolean allowUnpay) {
         Trip trip = find(userId, id);
         String key = Rider.keyOf(req.name());
         Rider rider = trip.getRiders().stream()
@@ -97,14 +109,27 @@ public class TripService {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         req.name().trim() + " isn't on this trip"));
-        if (req.paid()) trip.getPaidRiderIds().add(rider.getId());
-        else trip.getPaidRiderIds().remove(rider.getId());
+        if (req.paid()) {
+            trip.getPaidRiderIds().add(rider.getId());
+        } else if (trip.getPaidRiderIds().contains(rider.getId())) {
+            if (!allowUnpay) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        rider.getName() + " has already paid. Paid can't be changed back; ask an admin if it's a mistake.");
+            }
+            trip.getPaidRiderIds().remove(rider.getId());
+        }
         return TripResponse.of(trip);
     }
 
     @Transactional
     public void delete(Long userId, Long id) {
-        trips.delete(find(userId, id));
+        Trip trip = find(userId, id);
+        int paid = trip.getPaidRiderIds().size();
+        if (paid > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Can't delete this ride: "
+                    + paid + (paid == 1 ? " rider has" : " riders have") + " paid for it.");
+        }
+        trips.delete(trip);
     }
 
     /** Another user's trip is reported as not found. */

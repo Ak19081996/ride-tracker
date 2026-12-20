@@ -7,6 +7,7 @@ import { PayState, payState, rideTaken } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { UnpaidRide, unpaidRides } from '../core/remind';
 import { RemindDialog } from '../core/remind-dialog';
+import { MarkPaidDialog, PayRide } from '../core/mark-paid-dialog';
 import { TripService, errorMessage } from '../core/trip.service';
 
 interface DayGroup {
@@ -29,7 +30,7 @@ const SLOT: Record<TripSlot, { icon: string; label: string }> = {
 /** Every trip, newest first, with a paid / need-to-pay switch for each WhatsApp rider. */
 @Component({
   selector: 'app-payments',
-  imports: [NavTabs, RemindDialog],
+  imports: [NavTabs, RemindDialog, MarkPaidDialog],
   templateUrl: './payments.html',
   styleUrls: ['../dashboard/dashboard.css', './payments.css'],
 })
@@ -49,10 +50,10 @@ export class PaymentsPage implements OnInit {
    * doesn't vanish the moment its last rider is marked paid.
    */
   private readonly dueIds = signal<Set<Trip['id']>>(new Set());
-  /** Riders whose change is being saved, as "tripId|name". */
-  protected readonly saving = signal<Set<string>>(new Set());
 
   /** The "Remind to pay" popup: who it's for and their unpaid rides. */
+  /** The "Mark as paid?" confirm for one ride. */
+  protected readonly markPaid = signal<{ name: string; rides: PayRide[] } | null>(null);
   protected readonly remind = signal<{ name: string; phone: string; rides: UnpaidRide[] } | null>(null);
 
   protected readonly totals = computed(() => {
@@ -121,29 +122,17 @@ export class PaymentsPage implements OnInit {
     return payState(trip, rider);
   }
 
-  protected savingKey(trip: Trip, rider: RiderRef): string {
-    return `${trip.id}|${rider.name.toLowerCase()}`;
+  /** Tap "Need to pay" to mark someone as paid (after a confirm). Paid is final: it can't be tapped back. */
+  protected toggle(trip: Trip, rider: RiderRef): void {
+    if (rider.paid) return;
+    this.error.set('');
+    this.markPaid.set({ name: rider.name, rides: [{ tripId: trip.id, date: trip.date, slot: trip.slot }] });
   }
 
-  /** Tap to switch between "Need to pay" and "Paid". Shows the change at once and undoes it if saving fails. */
-  protected toggle(trip: Trip, rider: RiderRef): void {
-    const key = this.savingKey(trip, rider);
-    if (this.saving().has(key)) return;
-    const paid = !rider.paid;
-    this.setRiderPaid(trip.id, rider.name, paid);
-    this.saving.update((s) => new Set(s).add(key));
-    this.error.set('');
-    this.api.setPaid(trip.id, rider.name, paid).subscribe({
-      next: (saved) => {
-        this.trips.update((list) => list.map((t) => (t.id === saved.id ? saved : t)));
-        this.doneSaving(key);
-      },
-      error: (err) => {
-        this.setRiderPaid(trip.id, rider.name, !paid);
-        this.error.set(`Couldn't update ${rider.name}: ${errorMessage(err)}`);
-        this.doneSaving(key);
-      },
-    });
+  protected onPaid(saved: Trip[]): void {
+    const byId = new Map(saved.map((t) => [t.id, t]));
+    this.trips.update((list) => list.map((t) => byId.get(t.id) ?? t));
+    this.markPaid.set(null);
   }
 
   /** Opens the popup that asks for the amount, then sends you to WhatsApp. */
@@ -159,21 +148,5 @@ export class PaymentsPage implements OnInit {
 
   protected closeRemind(): void {
     this.remind.set(null);
-  }
-
-  private setRiderPaid(id: Trip['id'], name: string, paid: boolean): void {
-    this.trips.update((list) =>
-      list.map((t) =>
-        t.id !== id ? t : { ...t, riders: t.riders.map((r) => (r.name === name ? { ...r, paid } : r)) },
-      ),
-    );
-  }
-
-  private doneSaving(key: string): void {
-    this.saving.update((s) => {
-      const next = new Set(s);
-      next.delete(key);
-      return next;
-    });
   }
 }

@@ -2,12 +2,17 @@ import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from './auth.service';
 
-/** Switches between the pages. Admins have no tabs: they only see the Users page. */
+/** Switches between the pages. Admins get their own two: Users and Act as user. */
 @Component({
   selector: 'app-nav-tabs',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    @if (!auth.isAdmin()) {
+    @if (auth.isAdmin()) {
+      <nav class="nav-tabs" aria-label="Pages">
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>🛡️</i>Users</a>
+        <a routerLink="/admin/act-as" routerLinkActive="active"><i>👤</i>Act as user</a>
+      </nav>
+    } @else {
       <nav class="nav-tabs" aria-label="Pages">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>📅</i>Calendar</a>
         <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
@@ -67,9 +72,9 @@ export class NavTabs {
   private readonly router = inject(Router);
 
   constructor() {
-    // Picks up a role change (or a session saved before roles existed).
+    // Picks up a role change (or a session saved before roles existed): admins belong on their own pages.
     this.auth.refreshRole().subscribe((admin) => {
-      if (admin) this.router.navigateByUrl('/admin');
+      if (admin && !this.router.url.startsWith('/admin')) this.router.navigateByUrl('/admin');
     });
   }
 }

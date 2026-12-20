@@ -75,14 +75,20 @@
                 <small>paid in app</small>
               </div>
             }
-            <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats on WhatsApp</button>
+            @if (isPast(d.date)) {
+              <span class="share-btn off">📢 Share seats – not for past days</span>
+            } @else {
+              <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats on WhatsApp</button>
+            }
           </article>
         } @else {
           <div class="add-row">
             <button type="button" class="add-slot" [class.evening]="slot === 'EVENING'" (click)="editSlot(d.date, slot, null)">
               + Add {{ slot === 'MORNING' ? 'morning' : 'evening' }} ride
             </button>
-            <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
+            @if (!isPast(d.date)) {
+              <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
+            }
           </div>
         }
       }
