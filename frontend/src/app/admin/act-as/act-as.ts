@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import { CalendarOptions, DatesSetArg, EventClickArg, EventInput } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -33,6 +34,8 @@ interface AdminUser {
 })
 export class ActAsPage implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(AuthService);
   private readonly base = `${environment.apiUrl}/api/admin/users`;
   protected readonly formatPhone = formatPhone;
@@ -101,6 +104,12 @@ export class ActAsPage implements OnInit {
           (a, b) => (a.role === 'ADMIN' ? 1 : 0) - (b.role === 'ADMIN' ? 1 : 0) || a.username.localeCompare(b.username),
         );
         this.users.set(sorted);
+        // Keep the chosen user after a refresh: it's in the address (?user=12).
+        const id = Number(this.route.snapshot.queryParamMap.get('user'));
+        if (id && sorted.some((u) => u.id === id)) {
+          this.userId.set(id);
+          this.reload();
+        }
       },
       error: (err) => this.error.set(errorMessage(err)),
     });
@@ -108,6 +117,7 @@ export class ActAsPage implements OnInit {
 
   protected pick(value: string): void {
     this.userId.set(value ? Number(value) : null);
+    this.router.navigate([], { queryParams: { user: value || null }, replaceUrl: true });
     this.dayOpen.set(null);
     this.loaded.set([]);
     this.reload();

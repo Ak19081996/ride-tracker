@@ -9,10 +9,10 @@
 
 <main class="page">
   <label class="pick-label" for="act-user">User</label>
-  <select id="act-user" class="user-select" [value]="userId() ?? ''" (change)="pick($any($event.target).value)">
-    <option value="">Choose a user…</option>
+  <select id="act-user" class="user-select" (change)="pick($any($event.target).value)">
+    <option value="" [selected]="!userId()">Choose a user…</option>
     @for (u of users(); track u.id) {
-      <option [value]="u.id">{{ u.username }}{{ u.mobile ? ' · ' + formatPhone(u.mobile) : '' }}{{ u.role === 'ADMIN' ? ' (admin)' : '' }}</option>
+      <option [value]="u.id" [selected]="u.id === userId()">{{ u.username }}{{ u.mobile ? ' · ' + formatPhone(u.mobile) : '' }}{{ u.role === 'ADMIN' ? ' (admin)' : '' }}</option>
     }
   </select>
 
