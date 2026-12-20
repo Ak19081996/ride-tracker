@@ -20,6 +20,7 @@ import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 import { NavTabs } from '../core/nav-tabs';
+import { ShareSeatsDialog } from './share-seats';
 
 /** Where each trip is drawn in the week/day views. */
 const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; label: string }> = {
@@ -29,7 +30,7 @@ const SLOT_TIMES: Record<TripSlot, { start: string; end: string; icon: string; l
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FullCalendarModule, TripDialog, NavTabs],
+  imports: [FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -47,6 +48,8 @@ export class DashboardPage {
   protected readonly dialog = signal<TripDialogData | null>(null);
   /** The day popup: Morning and Evening for one date. */
   protected readonly dayOpen = signal<string | null>(null);
+  /** The "Share seats" popup for one day. */
+  protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, number> } | null>(null);
   protected readonly toast = signal<{ text: string; undo?: () => void } | null>(null);
   private toastTimer?: ReturnType<typeof setTimeout>;
   protected readonly formatPhone = formatPhone;
@@ -175,6 +178,14 @@ export class DashboardPage {
 
   protected openDay(date: string): void {
     this.dayOpen.set(date);
+  }
+
+  protected openShare(date: string, slot: TripSlot): void {
+    const count = (s: TripSlot) => {
+      const t = this.loaded().find((x) => x.date === date && x.slot === s);
+      return t ? tripCount(t) : 0;
+    };
+    this.share.set({ date, slot, taken: { MORNING: count('MORNING'), EVENING: count('EVENING') } });
   }
 
   protected editSlot(date: string, slot: TripSlot, trip: Trip | null): void {

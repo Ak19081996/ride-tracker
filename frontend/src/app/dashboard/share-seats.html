@@ -1,0 +1,69 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="share-title">
+  <div class="sheet-head">
+    <h2 id="share-title">📢 Share seats</h2>
+    <button type="button" class="icon-btn" aria-label="Close" (click)="closed.emit()">✕</button>
+  </div>
+
+  <div class="seg" role="radiogroup" aria-label="Which ride">
+    <button type="button" role="radio" [attr.aria-checked]="choice() === 'MORNING'" [class.on]="choice() === 'MORNING'" (click)="choice.set('MORNING')">🌅 Morning</button>
+    <button type="button" role="radio" [attr.aria-checked]="choice() === 'EVENING'" [class.on]="choice() === 'EVENING'" (click)="choice.set('EVENING')">🌙 Evening</button>
+    <button type="button" role="radio" [attr.aria-checked]="choice() === 'BOTH'" [class.on]="choice() === 'BOTH'" (click)="choice.set('BOTH')">🔁 Both</button>
+  </div>
+
+  @for (slot of shown(); track slot) {
+    <div class="leg" [class.evening]="slot === 'EVENING'">
+      <div class="leg-title">{{ title(slot) }}</div>
+      <div class="route">
+        <label>
+          <span>From</span>
+          <input [attr.aria-label]="title(slot) + ' from'" [value]="legs()[slot].from" (input)="set(slot, 'from', $any($event.target).value)" />
+        </label>
+        <button type="button" class="swap" aria-label="Swap from and to" (click)="swap(slot)">⇅</button>
+        <label>
+          <span>To</span>
+          <input [attr.aria-label]="title(slot) + ' to'" [value]="legs()[slot].to" (input)="set(slot, 'to', $any($event.target).value)" />
+        </label>
+      </div>
+
+      <div class="opt">
+        <label class="check">
+          <input type="checkbox" [checked]="legs()[slot].withTime" (change)="set(slot, 'withTime', $any($event.target).checked)" />
+          Leaving time
+        </label>
+        @if (legs()[slot].withTime) {
+          <input class="time" type="time" [attr.aria-label]="title(slot) + ' leaving time'" [value]="legs()[slot].time" (input)="set(slot, 'time', $any($event.target).value)" />
+        }
+      </div>
+
+      <div class="opt">
+        <label class="check">
+          <input type="checkbox" [checked]="legs()[slot].withSeats" (change)="set(slot, 'withSeats', $any($event.target).checked)" />
+          Seats available
+        </label>
+        @if (legs()[slot].withSeats) {
+          <div class="step">
+            <button type="button" aria-label="One seat fewer" (click)="seats(slot, -1)">−</button>
+            <b>{{ legs()[slot].seats }}</b>
+            <button type="button" aria-label="One seat more" (click)="seats(slot, 1)">+</button>
+          </div>
+        }
+      </div>
+      @if (legs()[slot].withSeats && takenHint(slot)) {
+        <small class="hint">{{ takenHint(slot) }}</small>
+      }
+    </div>
+  }
+
+  <div class="msg-head">
+    <span>Message</span>
+    <button type="button" class="link" (click)="copy()">{{ copied() ? 'Copied ✓' : 'Copy' }}</button>
+  </div>
+  <pre class="preview">{{ message() }}</pre>
+
+  <a class="btn wa" [href]="link()" target="_blank" rel="noopener">Send to {{ group }}</a>
+  <p class="small-hint">
+    WhatsApp opens with the message typed. Choose <b>{{ group }}</b> and tap Send.
+    Places and times you change are remembered. <button type="button" class="link" (click)="reset()">Reset to default</button>
+  </p>
+</section>

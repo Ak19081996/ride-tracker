@@ -212,6 +212,34 @@
 .tag.pay-due { background: var(--pay-due-soft); color: var(--pay-due); }
 .tag.pay-paid { background: var(--pay-paid-soft); color: var(--pay-paid); }
 .tag.pay-upcoming { background: var(--pay-upcoming-soft); color: var(--pay-upcoming); }
+.add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.add-row .add-slot {
+  flex: 1.4;
+  margin: 0;
+  padding: 12px 8px;
+  font-size: 15px;
+}
+.add-row .share-btn {
+  flex: 1;
+  margin: 0;
+}
+.share-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #25d366;
+  border-radius: 12px;
+  background: #e7fbef;
+  color: #128c7e;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 800;
+}
 .add-slot {
   display: block;
   width: 100%;
