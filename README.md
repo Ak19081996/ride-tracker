@@ -177,3 +177,10 @@ cd backend && mvn test
 | `GET /api/payments/rides?from&to` | Payments for rides dated in that range (Ride history) |
 | `GET/PUT/DELETE /api/account/qr` | Your UPI QR picture (PUT the PNG/JPEG itself as the body) |
 | `GET /api/admin/users/{id}/payments/rides?from&to` | A user's ride payments, for admins |
+
+## Message riders
+
+Under each ride today or later: **💬 Message riders**. Pick a ready message (morning and evening sets),
+type your own (⭐ save it as a quick message for next time), add **📌 where I am now** (a Google Maps link),
+or **📍 share live location** (opens the chat; you start live location in WhatsApp: + → Location →
+Share Live Location). Send to each rider's WhatsApp, or post once in the carpool group.

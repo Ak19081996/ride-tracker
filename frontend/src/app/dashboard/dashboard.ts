@@ -23,6 +23,8 @@ import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 import { MarkPaidDialog, PayRide } from '../core/mark-paid-dialog';
 import { NavTabs } from '../core/nav-tabs';
 import { ShareSeatsDialog } from './share-seats';
+import { MessageRidersDialog } from './message-riders';
+import { RiderRef } from '../core/models';
 import { ACT_AS } from '../core/act-as';
 import { closedLabel, closedMessage, slotOpen } from '../core/slots';
 import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
@@ -30,7 +32,7 @@ import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } fro
 
 @Component({
   selector: 'app-dashboard',
-  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog],
+  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog, MessageRidersDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -68,6 +70,9 @@ export class DashboardPage {
   protected readonly slots: TripSlot[] = ['MORNING', 'EVENING'];
 
   /** Seats can be shared for today and later days only. */
+  /** The "Message riders" popup for one ride. */
+  protected readonly message = signal<{ date: string; slot: TripSlot; riders: RiderRef[]; quickRide: number } | null>(null);
+
   protected isPast(date: string): boolean {
     return date < toIsoDate(new Date());
   }

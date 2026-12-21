@@ -7,7 +7,7 @@ export const CARPOOL_GROUP = 'Cherthala CarPoolers 2026';
 /** Seats offered when nobody is riding yet. */
 const CAR_SEATS = 3;
 const STORAGE_KEY = 'ride-tracker.share-seats';
-const GROUP_LINK_KEY = 'ride-tracker.group-link';
+export const GROUP_LINK_KEY = 'ride-tracker.group-link';
 
 /** A group invite link (chat.whatsapp.com/…) opens the group itself. */
 export function isGroupLink(url: string): boolean {

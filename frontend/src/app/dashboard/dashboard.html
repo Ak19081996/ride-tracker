@@ -77,8 +77,13 @@
                 <small>paid in app</small>
               </div>
             }
-            @if (!admin && open(d.date, slot)) {
-              <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats on WhatsApp</button>
+            @if (!admin && !isPast(d.date)) {
+              <div class="ride-acts">
+                @if (open(d.date, slot)) {
+                  <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
+                }
+                <button type="button" class="msg-btn" (click)="message.set({ date: d.date, slot: slot, riders: trip.riders, quickRide: trip.quickRide ?? 0 })">💬 Message riders</button>
+              </div>
             }
           </article>
         } @else if (open(d.date, slot)) {
@@ -116,6 +121,10 @@
 
 @if (share(); as sh) {
   <app-share-seats [date]="sh.date" [slot]="sh.slot" [taken]="sh.taken" (closed)="share.set(null)" />
+}
+
+@if (message(); as mr) {
+  <app-message-riders [date]="mr.date" [slot]="mr.slot" [riders]="mr.riders" [quickRide]="mr.quickRide" (closed)="message.set(null)" />
 }
 
 @if (markPaid(); as m) {
