@@ -17,6 +17,7 @@ import { AuthService } from './auth.service';
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><i>📅</i>Calendar</a>
         <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
         <a routerLink="/people" routerLinkActive="active"><i>👥</i>People</a>
+        <a routerLink="/tracker" routerLinkActive="active"><i>💵</i>Tracker</a>
       </nav>
     }
   `,

@@ -1,0 +1,89 @@
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
+  <div class="who">
+    <span class="user">{{ auth.username() }}</span>
+    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
+  </div>
+</header>
+<app-nav-tabs />
+
+<main class="page">
+  <section class="big" aria-label="Received this month">
+    <small>Received this month · {{ monthName }}</small>
+    <strong>{{ rupees(monthTotals().total) }}</strong>
+    <span>{{ monthTotals().rides }} {{ monthTotals().rides === 1 ? 'ride' : 'rides' }} paid · {{ monthTotals().people }} {{ monthTotals().people === 1 ? 'person' : 'people' }}</span>
+  </section>
+
+  <div class="chips" role="radiogroup" aria-label="Dates">
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'MONTH'" [class.on]="filter() === 'MONTH'" (click)="setFilter('MONTH')">This month</button>
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'LAST'" [class.on]="filter() === 'LAST'" (click)="setFilter('LAST')">Last month</button>
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'ALL'" [class.on]="filter() === 'ALL'" (click)="setFilter('ALL')">All</button>
+    <button type="button" role="radio" [attr.aria-checked]="filter() === 'CUSTOM'" [class.on]="filter() === 'CUSTOM'" (click)="setFilter('CUSTOM')">📅 Custom</button>
+  </div>
+
+  @if (filter() === 'CUSTOM') {
+    <div class="range">
+      <div>
+        <label for="t-from">From</label>
+        <input id="t-from" type="date" [value]="customFrom()" (change)="setCustom('from', $any($event.target).value)" />
+      </div>
+      <div>
+        <label for="t-to">To</label>
+        <input id="t-to" type="date" [value]="customTo()" (change)="setCustom('to', $any($event.target).value)" />
+      </div>
+    </div>
+  }
+
+  <div class="sumrow" [class.busy]="loading()">
+    <span>{{ rangeLabel() }} · {{ totals().payments }} {{ totals().payments === 1 ? 'payment' : 'payments' }}</span>
+    <b>{{ rupees(totals().total) }}</b>
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (unrecorded().length) {
+    <section class="card unrec">
+      <div class="dh"><span>Paid earlier · amount not recorded</span><span>{{ unrecorded().length }}</span></div>
+      @for (u of unrecorded(); track u.tripId + u.name) {
+        <div class="pr">
+          <div class="av">{{ initial(u.name) }}</div>
+          <div class="n">{{ u.name }}<small>{{ dayLabel(u.date) }} · {{ u.slot === 'MORNING' ? '🌅 Morning' : '🌙 Evening' }}</small></div>
+          <button type="button" class="add" (click)="addAmount(u)">+ Add amount</button>
+        </div>
+      }
+    </section>
+  }
+
+  @if (!loading() && !days().length) {
+    <p class="empty">No money recorded for these dates yet. When you mark someone as paid, the amount shows here.</p>
+  }
+
+  @for (d of days(); track d.date) {
+    <section class="card">
+      <div class="dh"><span>{{ dayLabel(d.date) }}</span><span>{{ rupees(d.total) }}</span></div>
+      @for (b of d.batches; track b.key) {
+        <button type="button" class="pr tap" [attr.aria-expanded]="open().has(b.key)" (click)="toggle(b.key)">
+          <div class="av">{{ initial(b.name) }}</div>
+          <div class="n">{{ b.name }}<small>{{ ridesLabel(b) }}</small></div>
+          <span class="a">{{ rupees(b.total) }}</span>
+        </button>
+        @if (open().has(b.key)) {
+          @for (r of b.rides; track r.date + r.slot) {
+            <div class="ride">
+              <span>{{ dayLabel(r.date) }} · {{ r.slot === 'MORNING' ? '🌅 Morning' : '🌙 Evening' }}</span>
+              <span>{{ rupees(r.amount) }}</span>
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+
+  <p class="hint">Amounts are added when you mark someone as paid on Payments or People. Tap a payment to see each ride.</p>
+</main>
+
+@if (adding(); as a) {
+  <app-mark-paid-dialog mode="record" [name]="a.name" [rides]="a.rides" (done)="onAdded()" (closed)="adding.set(null)" />
+}

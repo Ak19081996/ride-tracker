@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable, defer, throwError, firstValueFrom } from 'rxjs';
-import { Rider, RiderRef, Trip, TripRequest, TripSlot } from './models';
+import { PaidItem, PaymentEntry, Rider, RiderRef, Trip, TripRequest, TripSlot, UnrecordedPayment } from './models';
 import { normalizePhone } from './phone';
 import { FriendlyError, TripService } from './trip.service';
 
@@ -142,6 +142,68 @@ export class ClaudeDbTripService extends TripService {
     });
   }
 
+  /** One document per paid ride: payments/<tripId>__<name>. */
+  recordPayment(receivedOn: string, items: PaidItem[]): Observable<Trip[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const batch = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const changed = new Map<string, Trip>();
+      for (const item of items) {
+        const ref = db.doc(`payments/${payDocId(item.tripId, item.name)}`);
+        if ((await timed(ref.get())).exists) throw new FriendlyError(`${item.name}'s payment is already recorded.`);
+        const tripSnap = await timed(db.doc(`trips/${String(item.tripId)}`).get());
+        const trip = toTrip(tripSnap);
+        if (!trip) throw new FriendlyError('Trip not found');
+        const key = item.name.trim().replace(/\s+/g, ' ').toLowerCase();
+        if (!paidNames(tripSnap.data()).includes(key)) {
+          changed.set(String(item.tripId), await firstValueFrom(this.setPaid(item.tripId, item.name, true)));
+        }
+        await timed(
+          ref.set({
+            tripId: String(item.tripId),
+            date: trip.date,
+            slot: trip.slot,
+            name: item.name,
+            amount: Math.round(item.amount * 100) / 100,
+            receivedOn,
+            batch,
+            createdAt: new Date().toISOString(),
+          }),
+        );
+      }
+      return [...changed.values()];
+    });
+  }
+
+  payments(from: string, to: string): Observable<PaymentEntry[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const snap = await timed(db.collection('payments').where('receivedOn', '>=', from).where('receivedOn', '<=', to).get());
+      return snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<PaymentEntry, 'id'> & { createdAt?: string }) }))
+        .sort((a, b) => b.receivedOn.localeCompare(a.receivedOn) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+        .map(({ createdAt: _c, ...p }) => p as PaymentEntry);
+    });
+  }
+
+  unrecorded(): Observable<UnrecordedPayment[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const [trips, pays] = await Promise.all([
+        timed(db.collection('trips').get()),
+        timed(db.collection('payments').get()),
+      ]);
+      const recorded = new Set(pays.docs.map((d) => d.id));
+      const out: UnrecordedPayment[] = [];
+      for (const t of trips.docs.map((d) => toTrip(d)).filter((t): t is Trip => !!t)) {
+        for (const r of t.riders) {
+          if (r.paid && !recorded.has(payDocId(t.id, r.name))) out.push({ tripId: t.id, date: t.date, slot: t.slot, name: r.name });
+        }
+      }
+      return out.sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot));
+    });
+  }
+
   // The claude.ai copy has no People page; people come from past trips.
   addPerson(): Observable<Rider> {
     return throwError(() => new FriendlyError('Saving people is available in the full app only.'));
@@ -204,6 +266,10 @@ export class ClaudeDbTripService extends TripService {
     if (!db) throw new FriendlyError('Storage is not available. Make sure you are signed in to Claude.');
     return db;
   }
+}
+
+function payDocId(tripId: Trip['id'], name: string): string {
+  return `${String(tripId)}__${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
 
 function docId(date: string, slot: TripSlot): string {

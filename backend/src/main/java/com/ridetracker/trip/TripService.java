@@ -26,11 +26,13 @@ public class TripService {
     private final TripRepository trips;
     private final RiderRepository riders;
     private final AppUserRepository users;
+    private final PaymentRepository payments;
 
-    public TripService(TripRepository trips, RiderRepository riders, AppUserRepository users) {
+    public TripService(TripRepository trips, RiderRepository riders, AppUserRepository users, PaymentRepository payments) {
         this.trips = trips;
         this.riders = riders;
         this.users = users;
+        this.payments = payments;
     }
 
     @Transactional(readOnly = true)
@@ -117,8 +119,83 @@ public class TripService {
                         rider.getName() + " has already paid. Paid can't be changed back; ask an admin if it's a mistake.");
             }
             trip.getPaidRiderIds().remove(rider.getId());
+            // Its money no longer counts as received.
+            payments.findByTripIdAndRiderId(trip.getId(), rider.getId()).ifPresent(payments::delete);
         }
         return TripResponse.of(trip);
+    }
+
+    /**
+     * Marks each ride as paid and records the amount received, all or nothing.
+     * A ride already paid can only get its amount added if none was recorded (paid before amounts existed).
+     */
+    @Transactional
+    public List<TripResponse> recordPayment(Long userId, TripDtos.RecordPaymentRequest req) {
+        String batch = java.util.UUID.randomUUID().toString();
+        Map<Long, Trip> touched = new LinkedHashMap<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (TripDtos.PaidItem item : req.items()) {
+            Trip trip = touched.containsKey(item.tripId()) ? touched.get(item.tripId()) : find(userId, item.tripId());
+            Rider rider = riderOn(trip, item.name());
+            if (!seen.add(trip.getId() + ":" + rider.getId())) continue;
+            if (payments.findByTripIdAndRiderId(trip.getId(), rider.getId()).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        rider.getName() + "'s payment for " + trip.getDate() + " is already recorded");
+            }
+            trip.getPaidRiderIds().add(rider.getId());
+            payments.save(new Payment(userId, trip.getId(), rider.getId(),
+                    item.amount().setScale(2, java.math.RoundingMode.HALF_UP), req.receivedOn(), batch));
+            touched.put(trip.getId(), trip);
+        }
+        return touched.values().stream().map(TripResponse::of).toList();
+    }
+
+    /** Money received between two dates (inclusive), newest first. */
+    @Transactional(readOnly = true)
+    public List<TripDtos.PaymentView> payments(Long userId, LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'to' is before 'from'");
+        }
+        List<Payment> list = payments.findByOwnerIdAndReceivedOnBetween(userId, from, to);
+        Map<Long, Trip> tripById = new java.util.HashMap<>();
+        trips.findAllById(list.stream().map(Payment::getTripId).distinct().toList())
+                .forEach(t -> tripById.put(t.getId(), t));
+        Map<Long, String> names = new java.util.HashMap<>();
+        riders.findAllById(list.stream().map(Payment::getRiderId).distinct().toList())
+                .forEach(r -> names.put(r.getId(), r.getName()));
+        return list.stream()
+                .filter(p -> tripById.containsKey(p.getTripId()))
+                .sorted(Comparator.comparing(Payment::getReceivedOn).thenComparing(Payment::getCreatedAt)
+                        .thenComparing(Payment::getId).reversed())
+                .map(p -> {
+                    Trip t = tripById.get(p.getTripId());
+                    return new TripDtos.PaymentView(p.getId(), p.getBatch(), p.getReceivedOn(), p.getAmount(),
+                            t.getId(), t.getDate(), t.getSlot(), names.getOrDefault(p.getRiderId(), "?"));
+                }).toList();
+    }
+
+    /** Rides marked paid with no amount recorded (paid before amounts existed), oldest first. */
+    @Transactional(readOnly = true)
+    public List<TripDtos.UnrecordedView> unrecorded(Long userId) {
+        List<Trip> paidTrips = trips.findByOwnerId(userId).stream().filter(t -> !t.getPaidRiderIds().isEmpty()).toList();
+        java.util.Set<String> recorded = new java.util.HashSet<>();
+        payments.findByTripIdIn(paidTrips.stream().map(Trip::getId).toList())
+                .forEach(p -> recorded.add(p.getTripId() + ":" + p.getRiderId()));
+        return paidTrips.stream()
+                .sorted(Comparator.comparing(Trip::getDate).thenComparing(Trip::getSlot))
+                .flatMap(t -> t.getRiders().stream()
+                        .filter(r -> t.isPaid(r) && !recorded.contains(t.getId() + ":" + r.getId()))
+                        .map(r -> new TripDtos.UnrecordedView(t.getId(), t.getDate(), t.getSlot(), r.getName())))
+                .toList();
+    }
+
+    private Rider riderOn(Trip trip, String name) {
+        String key = Rider.keyOf(name);
+        return trip.getRiders().stream()
+                .filter(r -> r.getNameKey().equals(key))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        name.trim() + " isn't on this trip"));
     }
 
     @Transactional

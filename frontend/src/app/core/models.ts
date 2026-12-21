@@ -44,3 +44,30 @@ export interface Rider {
   name: string;
   phone?: string | null;
 }
+
+/** One ride being paid for, with the amount received for it. */
+export interface PaidItem {
+  tripId: Trip['id'];
+  name: string;
+  amount: number;
+}
+
+/** One ride's payment in the Tracker. Entries with the same batch were received together. */
+export interface PaymentEntry {
+  id: number | string;
+  batch: string;
+  receivedOn: string;
+  amount: number;
+  tripId: Trip['id'];
+  date: string;
+  slot: TripSlot;
+  name: string;
+}
+
+/** A ride marked paid before amounts were recorded. */
+export interface UnrecordedPayment {
+  tripId: Trip['id'];
+  date: string;
+  slot: TripSlot;
+  name: string;
+}

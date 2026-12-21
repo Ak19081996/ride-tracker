@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Rider, Trip, TripRequest } from './models';
+import { PaidItem, PaymentEntry, Rider, Trip, TripRequest, UnrecordedPayment } from './models';
 import { TripService } from './trip.service';
 
 /** Saves trips through the Java backend's REST API. */
@@ -33,6 +33,18 @@ export class HttpTripService extends TripService {
 
   setPaid(id: Trip['id'], name: string, paid: boolean): Observable<Trip> {
     return this.http.put<Trip>(`${this.base}/trips/${id}/paid`, { name, paid });
+  }
+
+  recordPayment(receivedOn: string, items: PaidItem[]): Observable<Trip[]> {
+    return this.http.post<Trip[]>(`${this.base}/payments`, { receivedOn, items });
+  }
+
+  payments(from: string, to: string): Observable<PaymentEntry[]> {
+    return this.http.get<PaymentEntry[]>(`${this.base}/payments`, { params: { from, to } });
+  }
+
+  unrecorded(): Observable<UnrecordedPayment[]> {
+    return this.http.get<UnrecordedPayment[]>(`${this.base}/payments/unrecorded`);
   }
 
   riders(): Observable<Rider[]> {

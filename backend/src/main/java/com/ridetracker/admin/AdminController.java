@@ -2,6 +2,7 @@ package com.ridetracker.admin;
 
 import com.ridetracker.rider.Phones;
 import com.ridetracker.rider.RiderRepository;
+import com.ridetracker.trip.PaymentRepository;
 import com.ridetracker.trip.TripRepository;
 import com.ridetracker.user.AppUser;
 import com.ridetracker.user.AppUserRepository;
@@ -58,13 +59,15 @@ public class AdminController {
     private final AppUserRepository users;
     private final TripRepository trips;
     private final RiderRepository riders;
+    private final PaymentRepository payments;
     private final PasswordEncoder encoder;
 
     public AdminController(AppUserRepository users, TripRepository trips, RiderRepository riders,
-                           PasswordEncoder encoder) {
+                           PaymentRepository payments, PasswordEncoder encoder) {
         this.users = users;
         this.trips = trips;
         this.riders = riders;
+        this.payments = payments;
         this.encoder = encoder;
     }
 
@@ -128,6 +131,7 @@ public class AdminController {
         if (user.getId().equals(CurrentUser.id(jwt))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You can't delete your own account");
         }
+        payments.deleteByOwnerId(id);
         trips.deleteAll(trips.findByOwnerId(id));
         trips.flush();
         riders.deleteAll(riders.findByOwnerId(id));

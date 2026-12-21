@@ -64,6 +64,24 @@ public final class TripDtos {
 
     public record PaymentRequest(@NotNull @Size(max = 80) String name, @NotNull Boolean paid) {}
 
+    /** One ride being paid for, with how much was received for it. */
+    public record PaidItem(@NotNull Long tripId, @NotNull @Size(max = 80) String name,
+                           @NotNull @jakarta.validation.constraints.DecimalMin(value = "0.01", message = "Enter an amount")
+                           @jakarta.validation.constraints.DecimalMax(value = "100000", message = "That amount is too large")
+                           java.math.BigDecimal amount) {}
+
+    /** Marks rides as paid and records the money received: one "Mark as paid" in the app. */
+    public record RecordPaymentRequest(@NotNull(message = "Choose the date received") LocalDate receivedOn,
+                                       @NotNull @Size(min = 1, max = 200, message = "Pick at least one ride")
+                                       List<@Valid @NotNull PaidItem> items) {}
+
+    /** One ride's payment in the Tracker. Rows with the same batch were received together. */
+    public record PaymentView(Long id, String batch, LocalDate receivedOn, java.math.BigDecimal amount,
+                              Long tripId, LocalDate date, TripSlot slot, String name) {}
+
+    /** A ride marked paid before amounts were recorded. */
+    public record UnrecordedView(Long tripId, LocalDate date, TripSlot slot, String name) {}
+
     public record TripResponse(Long id, LocalDate date, TripSlot slot, List<RiderView> riders, int quickRide) {
         static TripResponse of(Trip t) {
             return new TripResponse(t.getId(), t.getDate(), t.getSlot(),

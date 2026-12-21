@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Rider, Trip, TripRequest } from './models';
+import { PaidItem, PaymentEntry, Rider, Trip, TripRequest, UnrecordedPayment } from './models';
 
 /**
  * Where trips are saved. Two implementations:
@@ -16,6 +16,12 @@ export abstract class TripService {
   abstract move(id: Trip['id'], date: string): Observable<Trip>;
   /** Marks a named (WhatsApp) rider on a trip as paid or not paid. */
   abstract setPaid(id: Trip['id'], name: string, paid: boolean): Observable<Trip>;
+  /** Marks rides paid with the money received (all or nothing). Returns the changed trips. */
+  abstract recordPayment(receivedOn: string, items: PaidItem[]): Observable<Trip[]>;
+  /** Money received between two dates (inclusive), newest first. */
+  abstract payments(from: string, to: string): Observable<PaymentEntry[]>;
+  /** Rides marked paid before amounts were recorded. */
+  abstract unrecorded(): Observable<UnrecordedPayment[]>;
   /** Saved people (the People list), A to Z. */
   abstract riders(): Observable<Rider[]>;
   abstract addPerson(name: string, phone: string | null): Observable<Rider>;

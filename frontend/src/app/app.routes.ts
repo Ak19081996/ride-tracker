@@ -28,6 +28,11 @@ export const routes: Routes = [
     loadComponent: () => import('./people/people').then((m) => m.PeoplePage),
   },
   {
+    path: 'tracker',
+    canActivate: [authGuard],
+    loadComponent: () => import('./tracker/tracker').then((m) => m.TrackerPage),
+  },
+  {
     path: 'payments',
     canActivate: [authGuard],
     loadComponent: () => import('./payments/payments').then((m) => m.PaymentsPage),
