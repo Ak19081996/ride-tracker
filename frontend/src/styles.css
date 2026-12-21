@@ -97,7 +97,7 @@ input:focus {
 /* ---------- FullCalendar look ---------- */
 .fc {
   --fc-border-color: var(--border);
-  --fc-today-bg-color: #eff6ff;
+  --fc-today-bg-color: #dbeafe;
   --fc-button-bg-color: var(--surface);
   --fc-button-border-color: var(--border);
   --fc-button-text-color: var(--text);
@@ -297,4 +297,23 @@ input:focus {
 .fc-timeGridDay-view .ev-names {
   display: block !important;
   -webkit-line-clamp: unset !important;
+}
+
+/* Calendar day backgrounds: past = light grey, today = light blue, future = white. */
+.fc .fc-daygrid-day.fc-day-past,
+.fc .fc-timegrid-col.fc-day-past,
+.fc .fc-col-header-cell.fc-day-past { background: #f1f3f6; }
+.fc .fc-daygrid-day.fc-day-past .fc-daygrid-day-number { color: #8a94a6; }
+.fc .fc-daygrid-day.fc-day-today,
+.fc .fc-timegrid-col.fc-day-today,
+.fc .fc-col-header-cell.fc-day-today { background: #dbeafe; }
+.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+  background: #2563eb;
+  color: #fff;
+  border-radius: 999px;
+  min-width: 24px;
+  margin: 2px;
+  padding: 1px 6px;
+  text-align: center;
+  font-weight: 700;
 }
