@@ -1,8 +1,14 @@
 <main class="login">
-  <form class="card" (submit)="submit($event)" novalidate>
-    <div class="logo" aria-hidden="true">🚗</div>
+<div class="hero">
+    <svg class="road" viewBox="0 0 390 170" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M120 170 C140 110 260 110 250 40 C246 15 210 8 215 -10" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="46" />
+      <path d="M120 170 C140 110 260 110 250 40 C246 15 210 8 215 -10" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-dasharray="10 10" />
+    </svg>
+    <img class="app-icon" src="icon.svg" alt="" width="88" height="88" />
     <h1>Create account</h1>
     <p class="sub">Your trips stay private to your account.</p>
+  </div>
+  <form class="card" (submit)="submit($event)" novalidate>
 
     <label for="mobile">Mobile number</label>
     <input
