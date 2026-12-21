@@ -19,6 +19,7 @@ import { PAY_LABEL, PayState, payState } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
+import { MarkPaidDialog, PayRide } from '../core/mark-paid-dialog';
 import { NavTabs } from '../core/nav-tabs';
 import { ShareSeatsDialog } from './share-seats';
 import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
@@ -26,7 +27,7 @@ import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } fro
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog],
+  imports: [FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -52,6 +53,8 @@ export class DashboardPage {
   private toastTimer?: ReturnType<typeof setTimeout>;
   protected readonly formatPhone = formatPhone;
   protected readonly payLabel = PAY_LABEL;
+  /** Tap "Not paid ›" in the day popup: ask for the amount and the date received. */
+  protected readonly markPaid = signal<{ name: string; rides: PayRide[] } | null>(null);
   protected readonly slots: TripSlot[] = ['MORNING', 'EVENING'];
 
   /** Seats can be shared for today and later days only. */
@@ -175,6 +178,17 @@ export class DashboardPage {
 
   protected state(trip: Trip, r: Trip['riders'][number]): PayState {
     return payState(trip, r);
+  }
+
+  protected payRider(trip: Trip, r: Trip['riders'][number]): void {
+    if (r.paid) return;
+    this.markPaid.set({ name: r.name, rides: [{ tripId: trip.id, date: trip.date, slot: trip.slot }] });
+  }
+
+  protected onPaid(saved: Trip[]): void {
+    const byId = new Map(saved.map((t) => [t.id, t]));
+    this.loaded.update((list) => list.map((t) => byId.get(t.id) ?? t));
+    this.markPaid.set(null);
   }
 
   protected openDay(date: string): void {

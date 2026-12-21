@@ -209,6 +209,14 @@
   font-size: 13px;
   font-weight: 700;
 }
+.tag.tap {
+  border: 1px solid currentColor;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 30px;
+}
 .tag.pay-due { background: var(--pay-due-soft); color: var(--pay-due); }
 .tag.pay-paid { background: var(--pay-paid-soft); color: var(--pay-paid); }
 .tag.pay-upcoming { background: var(--pay-upcoming-soft); color: var(--pay-upcoming); }

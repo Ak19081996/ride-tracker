@@ -66,7 +66,11 @@
             @for (r of trip.riders; track r.name) {
               <div class="who-line">
                 <span><b>{{ r.name }}</b> @if (r.phone) {<small>{{ formatPhone(r.phone) }}</small>}</span>
-                <span class="tag" [class]="'tag pay-' + state(trip, r)">{{ payLabel[state(trip, r)] }}</span>
+                @if (r.paid) {
+                  <span class="tag pay-paid">✓ Paid 🔒</span>
+                } @else {
+                  <button type="button" [class]="'tag tap pay-' + state(trip, r)" (click)="payRider(trip, r)">{{ payLabel[state(trip, r)] }} ›</button>
+                }
               </div>
             }
             @if (trip.quickRide) {
@@ -98,6 +102,10 @@
 
 @if (share(); as sh) {
   <app-share-seats [date]="sh.date" [slot]="sh.slot" [taken]="sh.taken" (closed)="share.set(null)" />
+}
+
+@if (markPaid(); as m) {
+  <app-mark-paid-dialog [name]="m.name" [rides]="m.rides" (done)="onPaid($event)" (closed)="markPaid.set(null)" />
 }
 
 @if (toast(); as t) {
