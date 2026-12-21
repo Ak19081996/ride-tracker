@@ -186,6 +186,17 @@ export class ClaudeDbTripService extends TripService {
     });
   }
 
+  ridePayments(from: string, to: string): Observable<PaymentEntry[]> {
+    return defer(async () => {
+      const db = await this.db();
+      const snap = await timed(db.collection('payments').get());
+      return snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<PaymentEntry, 'id'> & { createdAt?: string }) }))
+        .filter((p) => p.date >= from && p.date <= to)
+        .map(({ createdAt: _c, ...p }) => p as PaymentEntry);
+    });
+  }
+
   unrecorded(): Observable<UnrecordedPayment[]> {
     return defer(async () => {
       const db = await this.db();

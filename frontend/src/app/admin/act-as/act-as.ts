@@ -9,6 +9,7 @@ import { formatPhone } from '../../core/phone';
 import { TopBar } from '../../core/top-bar';
 import { TripService, errorMessage } from '../../core/trip.service';
 import { DashboardPage } from '../../dashboard/dashboard';
+import { RideHistory } from '../../history/ride-history';
 
 interface AdminUser {
   id: number;
@@ -24,7 +25,7 @@ interface AdminUser {
  */
 @Component({
   selector: 'app-act-as',
-  imports: [TopBar, NavTabs, DashboardPage],
+  imports: [TopBar, NavTabs, DashboardPage, RideHistory],
   templateUrl: './act-as.html',
   styleUrls: ['../../dashboard/dashboard.css', './act-as.css'],
   providers: [
@@ -46,6 +47,18 @@ export class ActAsPage implements OnInit {
   /** The calendar is rebuilt for each user chosen. */
   protected readonly chosen = computed(() => (this.user() ? [this.user()!.id] : []));
   protected readonly error = signal('');
+  /** Calendar or Ride history for the chosen user (kept in the address as ?view=history). */
+  protected readonly view = signal<'CAL' | 'HIST'>('CAL');
+
+  protected setView(v: 'CAL' | 'HIST'): void {
+    this.view.set(v);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: v === 'HIST' ? 'history' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
 
   ngOnInit(): void {
     this.http.get<AdminUser[]>(this.base).subscribe({
@@ -58,6 +71,7 @@ export class ActAsPage implements OnInit {
         // Keep the chosen user after a refresh: it's in the address (?user=12).
         const id = Number(this.route.snapshot.queryParamMap.get('user'));
         if (id && sorted.some((u) => u.id === id)) this.userId.set(id);
+        if (this.route.snapshot.queryParamMap.get('view') === 'history') this.view.set('HIST');
       },
       error: (err) => this.error.set(errorMessage(err)),
     });
@@ -65,6 +79,6 @@ export class ActAsPage implements OnInit {
 
   protected pick(value: string): void {
     this.userId.set(value ? Number(value) : null);
-    this.router.navigate([], { queryParams: { user: value || null }, replaceUrl: true });
+    this.router.navigate([], { queryParams: { user: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

@@ -128,6 +128,9 @@
               <button type="button" class="pact" [class.off]="!p.phone || !statsFor(p).due" [disabled]="!statsFor(p).due" [attr.aria-label]="'Remind ' + p.name + ' to pay on WhatsApp'" (click)="openRemind(p)">
                 💬 Remind to pay
               </button>
+              @if (qrEnabled) {
+                <button type="button" class="pact qrb" [class.off]="!statsFor(p).due" [disabled]="!statsFor(p).due" [attr.aria-label]="'Send your UPI QR to ' + p.name" (click)="openSendQr(p)">▦ Send QR</button>
+              }
               <button type="button" class="pact" [attr.aria-label]="'Edit ' + p.name" (click)="startEdit(p)">✎ Edit</button>
             </div>
           </div>
@@ -139,6 +142,10 @@
 
 @if (markPaid(); as m) {
   <app-mark-paid-dialog [name]="m.name" [rides]="m.rides" (done)="onPaid($event)" (closed)="markPaid.set(null)" />
+}
+
+@if (sendQr(); as q) {
+  <app-send-qr-dialog [name]="q.name" [phone]="q.phone" [rides]="q.rides" (closed)="sendQr.set(null)" />
 }
 
 @if (remind(); as r) {

@@ -22,5 +22,13 @@
 </main>
 
 @for (id of chosen(); track id) {
-  <app-dashboard />
+  <div class="segw" role="tablist" aria-label="View">
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'CAL'" [class.on]="view() === 'CAL'" (click)="setView('CAL')">📅 Calendar</button>
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'HIST'" [class.on]="view() === 'HIST'" (click)="setView('HIST')">🕘 Ride history</button>
+  </div>
+  @if (view() === 'CAL') {
+    <app-dashboard />
+  } @else {
+    <main class="page hist-page"><app-ride-history /></main>
+  }
 }

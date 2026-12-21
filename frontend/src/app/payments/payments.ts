@@ -8,6 +8,8 @@ import { PayState, payState, rideTaken } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { UnpaidRide, unpaidRides } from '../core/remind';
 import { RemindDialog } from '../core/remind-dialog';
+import { SendQrDialog } from '../core/send-qr-dialog';
+import { environment } from '../../environments/environment';
 import { MarkPaidDialog, PayRide } from '../core/mark-paid-dialog';
 import { TripService, errorMessage } from '../core/trip.service';
 
@@ -31,7 +33,7 @@ const SLOT: Record<TripSlot, { icon: string; label: string }> = {
 /** Every trip, newest first, with a paid / need-to-pay switch for each WhatsApp rider. */
 @Component({
   selector: 'app-payments',
-  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog],
+  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog, SendQrDialog],
   templateUrl: './payments.html',
   styleUrls: ['../dashboard/dashboard.css', './payments.css'],
 })
@@ -145,6 +147,15 @@ export class PaymentsPage implements OnInit {
     this.error.set('');
     const rides = unpaidRides(this.trips(), rider.name);
     this.remind.set({ name: rider.name, phone: rider.phone, rides });
+  }
+
+  /** The "Send QR" popup. */
+  protected readonly sendQr = signal<{ name: string; phone?: string | null; rides: UnpaidRide[] } | null>(null);
+  protected readonly qrEnabled = environment.mode !== 'claude';
+
+  protected openSendQr(rider: RiderRef): void {
+    this.error.set('');
+    this.sendQr.set({ name: rider.name, phone: rider.phone, rides: unpaidRides(this.trips(), rider.name) });
   }
 
   protected closeRemind(): void {

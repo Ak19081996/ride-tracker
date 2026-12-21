@@ -173,7 +173,20 @@ public class TripService {
         if (to.isBefore(from)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'to' is before 'from'");
         }
-        List<Payment> list = payments.findByOwnerIdAndReceivedOnBetween(userId, from, to);
+        return views(payments.findByOwnerIdAndReceivedOnBetween(userId, from, to));
+    }
+
+    /** Payments for rides taken between two dates (by the ride's date, not when the money came): Ride history. */
+    @Transactional(readOnly = true)
+    public List<TripDtos.PaymentView> ridePayments(Long userId, LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'to' is before 'from'");
+        }
+        List<Long> tripIds = trips.findByOwnerIdAndDateBetween(userId, from, to).stream().map(Trip::getId).toList();
+        return tripIds.isEmpty() ? List.of() : views(payments.findByTripIdIn(tripIds));
+    }
+
+    private List<TripDtos.PaymentView> views(List<Payment> list) {
         Map<Long, Trip> tripById = new java.util.HashMap<>();
         trips.findAllById(list.stream().map(Payment::getTripId).distinct().toList())
                 .forEach(t -> tripById.put(t.getId(), t));

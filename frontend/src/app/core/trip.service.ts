@@ -20,6 +20,8 @@ export abstract class TripService {
   abstract recordPayment(receivedOn: string, items: PaidItem[]): Observable<Trip[]>;
   /** Money received between two dates (inclusive), newest first. */
   abstract payments(from: string, to: string): Observable<PaymentEntry[]>;
+  /** Payments for rides dated between two dates (inclusive), by the ride's date: Ride history. */
+  abstract ridePayments(from: string, to: string): Observable<PaymentEntry[]>;
   /** Rides marked paid before amounts were recorded. */
   abstract unrecorded(): Observable<UnrecordedPayment[]>;
   /** Saved people (the People list), A to Z. */

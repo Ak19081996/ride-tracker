@@ -45,6 +45,14 @@ public class PaymentController {
         return service.payments(CurrentUser.id(jwt), from, to);
     }
 
+    /** Payments for rides dated between two dates (inclusive): Ride history. */
+    @GetMapping("/rides")
+    public List<PaymentView> forRides(@AuthenticationPrincipal Jwt jwt,
+                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.ridePayments(CurrentUser.id(jwt), from, to);
+    }
+
     /** Rides marked paid before amounts were recorded. */
     @GetMapping("/unrecorded")
     public List<UnrecordedView> unrecorded(@AuthenticationPrincipal Jwt jwt) {

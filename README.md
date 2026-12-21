@@ -161,3 +161,19 @@ cd backend && mvn test
 ## Roadmap
 
 - Per-person view: rides since last payment
+
+## Ride history and Send QR
+
+- **History** tab: your rides between two dates (This month, Last month or Custom), with who rode,
+  what each person paid, and totals. Type a name to see one person's rides. Admins see the same for a
+  user in **Act as user → 🕘 Ride history**.
+- **▦ Send QR** (People and Payments, next to Remind to pay): shares your UPI QR picture with a message
+  and the amount through the phone's share menu (pick WhatsApp, then the person).
+- **▦ My UPI QR** (tap your initials): add, replace or remove the QR picture. It's stored on your account
+  and only you can see it.
+
+| API | What it does |
+| --- | --- |
+| `GET /api/payments/rides?from&to` | Payments for rides dated in that range (Ride history) |
+| `GET/PUT/DELETE /api/account/qr` | Your UPI QR picture (PUT the PNG/JPEG itself as the body) |
+| `GET /api/admin/users/{id}/payments/rides?from&to` | A user's ride payments, for admins |

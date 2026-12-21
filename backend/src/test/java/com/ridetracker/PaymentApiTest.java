@@ -124,4 +124,47 @@ class PaymentApiTest {
                 .andExpect(status().isOk());
         as(admin, delete("/api/admin/users/" + uid), "").andExpect(status().isNoContent());
     }
+
+    @Test
+    void rideHistoryGetsPaymentsByTheRidesDate() throws Exception {
+        long a = trip("2026-12-15", "EVENING", "\"Athira\"");
+        trip("2026-12-20", "MORNING", "\"Sandra\"");
+        as(user, post("/api/payments"), "{\"receivedOn\":\"2026-12-28\",\"items\":[{\"tripId\":" + a + ",\"name\":\"Athira\",\"amount\":120}]}")
+                .andExpect(status().isOk());
+        // Received on the 28th, but the ride was on the 15th: it belongs to that ride's history.
+        as(user, get("/api/payments/rides?from=2026-12-01&to=2026-12-16"), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Athira"))
+                .andExpect(jsonPath("$[0].amount").value(120));
+        as(user, get("/api/payments/rides?from=2026-12-16&to=2026-12-31"), "").andExpect(jsonPath("$", hasSize(0)));
+        // An admin sees the same for that user; a user can't use the admin route.
+        long userId = body(as(admin, get("/api/admin/users"), "")).findValues("id").stream()
+                .filter(n -> true).map(JsonNode::asLong).max(Long::compare).orElseThrow();
+        as(admin, get("/api/admin/users/" + userId + "/payments/rides?from=2026-12-01&to=2026-12-31"), "")
+                .andExpect(jsonPath("$", hasSize(1)));
+        as(user, get("/api/admin/users/" + userId + "/payments/rides?from=2026-12-01&to=2026-12-31"), "")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void eachUserKeepsTheirOwnUpiQr() throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
+        mvc.perform(get("/api/account/qr").header("Authorization", user)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/account/qr").header("Authorization", user).contentType(MediaType.IMAGE_PNG).content(png))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/account/qr").header("Authorization", user))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(content().bytes(png));
+        // Someone else doesn't get it.
+        mvc.perform(get("/api/account/qr").header("Authorization", admin)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/account/qr").header("Authorization", user).contentType(MediaType.TEXT_PLAIN).content("hi"))
+                .andExpect(status().isUnsupportedMediaType());
+        mvc.perform(put("/api/account/qr").header("Authorization", user).contentType(MediaType.IMAGE_JPEG)
+                .content(new byte[1_600_000])).andExpect(status().isPayloadTooLarge());
+        mvc.perform(delete("/api/account/qr").header("Authorization", user)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/account/qr").header("Authorization", user)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/account/qr")).andExpect(status().isUnauthorized());
+    }
 }

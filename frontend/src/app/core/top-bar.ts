@@ -1,9 +1,11 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { AuthService } from './auth.service';
+import { QrDialog } from './qr-dialog';
 
 /** White bar at the top of every page: app icon, page name, and the account circle (tap it for Log out). */
 @Component({
   selector: 'app-top-bar',
+  imports: [QrDialog],
   template: `
     <header class="bar">
       <img class="app-icon" src="icon.svg" alt="" width="34" height="34" />
@@ -18,8 +20,12 @@ import { AuthService } from './auth.service';
       <div class="shade" (click)="open.set(false)"></div>
       <div class="menu" role="menu">
         <div class="name">Logged in as <b>{{ auth.username() }}</b></div>
+        <button type="button" role="menuitem" class="qr" (click)="open.set(false); qrOpen.set(true)">▦ My UPI QR</button>
         <button type="button" role="menuitem" class="out" (click)="auth.logout()">Log out</button>
       </div>
+    }
+    @if (qrOpen()) {
+      <app-qr-dialog (closed)="qrOpen.set(false)" />
     }
   `,
   styles: `
@@ -85,6 +91,18 @@ import { AuthService } from './auth.service';
     .name b {
       color: var(--text);
     }
+    .qr {
+      width: 100%;
+      margin-bottom: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f5f7ff;
+      color: var(--brand-strong);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .out {
       width: 100%;
       padding: 10px;
@@ -104,6 +122,7 @@ export class TopBar {
   /** Show the account circle (hidden in the single-user Claude build). */
   readonly account = input(true);
   protected readonly open = signal(false);
+  protected readonly qrOpen = signal(false);
 
   protected initials(): string {
     const parts = (this.auth.username() ?? '').trim().split(/\s+/).filter(Boolean);

@@ -99,6 +99,15 @@ public class AdminTripController {
         return trips.recordPayment(userId, req);
     }
 
+    /** Payments for the user's rides dated between two dates: their Ride history. */
+    @GetMapping("/payments/rides")
+    public List<TripDtos.PaymentView> ridePayments(@PathVariable Long userId,
+                                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        requireUser(userId);
+        return trips.ridePayments(userId, from, to);
+    }
+
     /** The user's saved people, for picking riders when editing their rides. */
     @GetMapping("/riders")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)

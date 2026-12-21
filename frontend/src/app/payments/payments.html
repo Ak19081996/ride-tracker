@@ -72,6 +72,9 @@
                   >
                     💬
                   </button>
+                  @if (qrEnabled) {
+                    <button type="button" class="remind qr" [attr.aria-label]="'Send your UPI QR to ' + r.name" (click)="openSendQr(r)">▦</button>
+                  }
                 }
                 <button
                   type="button"
@@ -102,6 +105,10 @@
 
 @if (markPaid(); as m) {
   <app-mark-paid-dialog [name]="m.name" [rides]="m.rides" (done)="onPaid($event)" (closed)="markPaid.set(null)" />
+}
+
+@if (sendQr(); as q) {
+  <app-send-qr-dialog [name]="q.name" [phone]="q.phone" [rides]="q.rides" (closed)="sendQr.set(null)" />
 }
 
 @if (remind(); as r) {

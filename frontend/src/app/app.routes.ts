@@ -33,6 +33,11 @@ export const routes: Routes = [
     loadComponent: () => import('./tracker/tracker').then((m) => m.TrackerPage),
   },
   {
+    path: 'history',
+    canActivate: [authGuard],
+    loadComponent: () => import('./history/history-page').then((m) => m.HistoryPage),
+  },
+  {
     path: 'payments',
     canActivate: [authGuard],
     loadComponent: () => import('./payments/payments').then((m) => m.PaymentsPage),

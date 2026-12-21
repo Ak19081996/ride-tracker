@@ -9,6 +9,8 @@ import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { UnpaidRide, unpaidRides } from '../core/remind';
 import { RemindDialog } from '../core/remind-dialog';
+import { SendQrDialog } from '../core/send-qr-dialog';
+import { environment } from '../../environments/environment';
 import { MarkPaidDialog, PayRide, ridesToPay } from '../core/mark-paid-dialog';
 
 interface PersonStats {
@@ -20,7 +22,7 @@ interface PersonStats {
 /** The People list: save names and phone numbers, edit or remove them. */
 @Component({
   selector: 'app-people',
-  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog],
+  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog, SendQrDialog],
   templateUrl: './people.html',
   styleUrls: ['../dashboard/dashboard.css', './people.css'],
 })
@@ -55,6 +57,14 @@ export class PeoplePage implements OnInit {
 
   /** The "Remind to pay" popup. */
   protected readonly remind = signal<{ name: string; phone: string; rides: UnpaidRide[] } | null>(null);
+  /** The "Send QR" popup. */
+  protected readonly sendQr = signal<{ name: string; phone?: string | null; rides: UnpaidRide[] } | null>(null);
+  protected readonly qrEnabled = environment.mode !== 'claude';
+
+  protected openSendQr(p: Rider): void {
+    this.error.set('');
+    this.sendQr.set({ name: p.name, phone: p.phone, rides: unpaidRides(this.trips(), p.name) });
+  }
 
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();

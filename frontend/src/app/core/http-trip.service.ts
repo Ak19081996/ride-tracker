@@ -43,6 +43,10 @@ export class HttpTripService extends TripService {
     return this.http.get<PaymentEntry[]>(`${this.base}/payments`, { params: { from, to } });
   }
 
+  ridePayments(from: string, to: string): Observable<PaymentEntry[]> {
+    return this.http.get<PaymentEntry[]>(`${this.base}/payments/rides`, { params: { from, to } });
+  }
+
   unrecorded(): Observable<UnrecordedPayment[]> {
     return this.http.get<UnrecordedPayment[]>(`${this.base}/payments/unrecorded`);
   }

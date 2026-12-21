@@ -18,6 +18,7 @@ import { AuthService } from './auth.service';
         <a routerLink="/payments" routerLinkActive="active"><i>💰</i>Payments</a>
         <a routerLink="/people" routerLinkActive="active"><i>👥</i>People</a>
         <a routerLink="/tracker" routerLinkActive="active"><i>💵</i>Tracker</a>
+        <a routerLink="/history" routerLinkActive="active"><i>🕘</i>History</a>
       </nav>
     }
   `,

@@ -292,3 +292,12 @@ button.owe.tap {
 .pact.off {
   color: #cbd5e1;
 }
+.pact.qrb {
+  flex: 0.8;
+  background: #e7fbef;
+  color: #128c7e;
+}
+.pact.qrb.off {
+  background: #f8fafc;
+  color: #cbd5e1;
+}
