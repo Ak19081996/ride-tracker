@@ -103,8 +103,11 @@ export class ShareSeatsDialog implements OnInit {
   }
 
   /** Group link mode: copy the message first so it can be pasted in the group. */
+  /** Sending hands over to WhatsApp, so the popup closes: it's gone when you come back. */
   protected onSend(): void {
     if (this.groupLink()) void this.copy();
+    // A moment later, so the copy and the WhatsApp link both go through first.
+    setTimeout(() => this.closed.emit(), 400);
   }
 
   protected saveLink(value: string): void {

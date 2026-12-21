@@ -72,7 +72,7 @@
       Open {{ group }}<small>Message is copied · paste it in the group</small>
     </a>
   } @else {
-    <a class="btn wa" [href]="link()" target="_blank" rel="noopener">Send to {{ group }}</a>
+    <a class="btn wa" [href]="link()" target="_blank" rel="noopener" (click)="onSend()">Send to {{ group }}</a>
   }
 
   @if (editingLink()) {
