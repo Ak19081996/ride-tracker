@@ -385,3 +385,40 @@
   font-size: 17px;
   color: #1e1b4b;
 }
+.lock-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+.slot-off {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #94a3b8;
+}
+.slot-off .slot-head {
+  color: #94a3b8;
+}
+.slot-off p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+.past-note {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tag.unpay {
+  border: 1px solid #fcd34d;
+  background: #fff;
+  color: #b45309;
+}

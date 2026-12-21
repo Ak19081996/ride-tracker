@@ -67,3 +67,12 @@
   background: var(--pay-due);
   color: #fff;
 }
+.pick-page {
+  padding-bottom: 0;
+}
+.banner {
+  margin: 10px 0 0;
+  border-color: #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+}

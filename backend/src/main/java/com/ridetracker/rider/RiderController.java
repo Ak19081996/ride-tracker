@@ -29,7 +29,7 @@ import java.util.List;
 public class RiderController {
 
     public record RiderDto(Long id, String name, String phone) {
-        static RiderDto of(Rider r) {
+        public static RiderDto of(Rider r) {
             return new RiderDto(r.getId(), r.getName(), r.getPhone());
         }
     }

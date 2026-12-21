@@ -45,20 +45,20 @@ public class TripController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TripRequest req) {
-        return service.create(CurrentUser.id(jwt), req);
+        return service.create(CurrentUser.id(jwt), req, false);
     }
 
     @PutMapping("/{id}")
     public TripResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                                @Valid @RequestBody TripRequest req) {
-        return service.update(CurrentUser.id(jwt), id, req);
+        return service.update(CurrentUser.id(jwt), id, req, false);
     }
 
     /** Moves a trip to another day (drag and drop on the calendar): { "date": "2026-12-18" } */
     @PutMapping("/{id}/move")
     public TripResponse move(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                              @Valid @RequestBody TripDtos.MoveRequest req) {
-        return service.move(CurrentUser.id(jwt), id, req.date());
+        return service.move(CurrentUser.id(jwt), id, req.date(), false);
     }
 
     /** Marks a WhatsApp rider on the trip as paid: { "name": "Arun", "paid": true }. Paid can't be undone here. */
@@ -71,6 +71,6 @@ public class TripController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
-        service.delete(CurrentUser.id(jwt), id);
+        service.delete(CurrentUser.id(jwt), id, false);
     }
 }

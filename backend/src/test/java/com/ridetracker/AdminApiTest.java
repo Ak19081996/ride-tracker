@@ -171,4 +171,41 @@ class AdminApiTest {
         as(arun, get("/api/admin/users/" + arunId + "/trips?from=2026-12-01&to=2026-12-31"), "")
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void usersCantTouchPastRidesButAdminsCanChangeAnything() throws Exception {
+        // The test clock is 1 Nov 2026, 6 AM in India.
+        String admin = login("driver", "secret123");
+        String arun = register("arun", "pw");
+        long arunId = idOf(admin, "arun");
+        String past = "{\"date\":\"2026-10-31\",\"slot\":\"EVENING\",\"riders\":[\"Priya\",\"Rahul\"]}";
+        as(arun, post("/api/trips"), past)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Past rides")));
+
+        // The admin adds it for Arun, and marks Priya paid with an amount
+        long trip = body(as(admin, post("/api/admin/users/" + arunId + "/trips"), past)
+                .andExpect(status().isCreated())).get("id").asLong();
+        as(admin, post("/api/admin/users/" + arunId + "/payments"),
+                "{\"receivedOn\":\"2026-10-31\",\"items\":[{\"tripId\":" + trip + ",\"name\":\"Priya\",\"amount\":100}]}")
+                .andExpect(status().isOk());
+        as(admin, get("/api/admin/users/" + arunId + "/riders"), "")
+                .andExpect(jsonPath("$[*].name", contains("Priya", "Rahul")));
+
+        // Arun can still see it but not edit, move or delete it
+        String edit = "{\"date\":\"2026-10-31\",\"slot\":\"EVENING\",\"riders\":[\"Priya\"]}";
+        as(arun, put("/api/trips/" + trip), edit).andExpect(status().isForbidden());
+        as(arun, put("/api/trips/" + trip + "/move"), "{\"date\":\"2026-11-02\"}").andExpect(status().isForbidden());
+        as(arun, delete("/api/trips/" + trip), "").andExpect(status().isForbidden());
+
+        // The admin can take Priya off even though she paid: her payment goes too
+        as(admin, put("/api/admin/users/" + arunId + "/trips/" + trip),
+                "{\"date\":\"2026-10-31\",\"slot\":\"EVENING\",\"riders\":[\"Rahul\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.riders", hasSize(1)));
+        as(arun, get("/api/payments?from=2026-10-01&to=2026-10-31"), "").andExpect(jsonPath("$", hasSize(0)));
+        as(admin, put("/api/admin/users/" + arunId + "/trips/" + trip + "/move"), "{\"date\":\"2026-10-30\"}")
+                .andExpect(status().isOk());
+        as(admin, delete("/api/admin/users/" + arunId + "/trips/" + trip), "").andExpect(status().isNoContent());
+    }
 }

@@ -7,7 +7,7 @@
 
   <div class="sheet-body">
     <label for="trip-date">Date</label>
-    <input id="trip-date" type="date" [value]="date()" (change)="setDate($any($event.target).value)" />
+    <input id="trip-date" type="date" [attr.min]="minDate" [value]="date()" (change)="setDate($any($event.target).value)" />
     <div class="muted small">{{ prettyDate() }}</div>
 
     <span class="label">Trip</span>
@@ -107,7 +107,7 @@
               (click)="togglePick(p.name)"
             >
               @if (p.locked) {
-                🔒 {{ p.name }} · paid
+                {{ admin ? '✓' : '🔒' }} {{ p.name }} · paid
               } @else {
                 {{ p.selected ? '✓' : '+' }} {{ p.name }}
               }
@@ -173,13 +173,13 @@
 
   <footer class="sheet-foot">
     @if (editing()) {
-      @if (paidNames().size; as n) {
+      @if (paidNames().size && !admin) {
         <button class="btn locked-del" type="button" disabled>
-          🔒 Can't delete<small>{{ n }} {{ n === 1 ? 'rider has' : 'riders have' }} paid</small>
+          🔒 Can't delete<small>{{ paidNames().size }} {{ paidNames().size === 1 ? 'rider has' : 'riders have' }} paid</small>
         </button>
       } @else {
         <button class="btn danger" type="button" [disabled]="busy()" (click)="remove()">
-          {{ confirmDelete() ? 'Tap again to delete' : 'Delete' }}
+          {{ confirmDelete() ? (paidNames().size ? 'Tap again: delete with payments' : 'Tap again to delete') : 'Delete' }}
         </button>
       }
     }

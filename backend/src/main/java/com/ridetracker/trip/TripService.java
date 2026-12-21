@@ -27,12 +27,22 @@ public class TripService {
     private final RiderRepository riders;
     private final AppUserRepository users;
     private final PaymentRepository payments;
+    private final SlotRules rules;
 
-    public TripService(TripRepository trips, RiderRepository riders, AppUserRepository users, PaymentRepository payments) {
+    public TripService(TripRepository trips, RiderRepository riders, AppUserRepository users, PaymentRepository payments,
+                       SlotRules rules) {
         this.trips = trips;
         this.riders = riders;
         this.users = users;
         this.payments = payments;
+        this.rules = rules;
+    }
+
+    /** Normal users can't touch a ride whose time has passed; admins can. */
+    private void requireOpen(boolean admin, LocalDate date, TripSlot slot) {
+        if (!admin && !rules.isOpen(date, slot)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, rules.closedMessage(date, slot));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +56,8 @@ public class TripService {
     }
 
     @Transactional
-    public TripResponse create(Long userId, TripRequest req) {
+    public TripResponse create(Long userId, TripRequest req, boolean admin) {
+        requireOpen(admin, req.date(), req.slot());
         AppUser owner = owner(userId);
         trips.findByOwnerIdAndDateAndSlot(userId, req.date(), req.slot()).ifPresent(t -> {
             throw duplicate(req);
@@ -58,22 +69,26 @@ public class TripService {
     }
 
     @Transactional
-    public TripResponse update(Long userId, Long id, TripRequest req) {
+    public TripResponse update(Long userId, Long id, TripRequest req, boolean admin) {
         AppUser owner = owner(userId);
         Trip trip = find(userId, id);
+        requireOpen(admin, trip.getDate(), trip.getSlot());
+        requireOpen(admin, req.date(), req.slot());
         trips.findByOwnerIdAndDateAndSlot(userId, req.date(), req.slot())
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw duplicate(req); });
         List<Rider> newRiders = resolveRiders(owner, req);
-        // Paid is final: someone who has paid stays on the trip.
+        // Paid is final for users: someone who has paid stays on the trip. An admin may remove them,
+        // which also removes their recorded payment.
         List<Long> keptIds = newRiders.stream().map(Rider::getId).toList();
-        trip.getRiders().stream()
+        List<Rider> paidRemoved = trip.getRiders().stream()
                 .filter(r -> trip.getPaidRiderIds().contains(r.getId()) && !keptIds.contains(r.getId()))
-                .findFirst()
-                .ifPresent(r -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            r.getName() + " has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.");
-                });
+                .toList();
+        if (!paidRemoved.isEmpty() && !admin) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, paidRemoved.get(0).getName()
+                    + " has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.");
+        }
+        paidRemoved.forEach(r -> payments.findByTripIdAndRiderId(trip.getId(), r.getId()).ifPresent(payments::delete));
         trip.setDate(req.date());
         trip.setSlot(req.slot());
         trip.getRiders().clear();
@@ -85,9 +100,11 @@ public class TripService {
 
     /** Moves a trip to another day. Riders, Morning/Evening and who has paid stay the same. */
     @Transactional
-    public TripResponse move(Long userId, Long id, LocalDate date) {
+    public TripResponse move(Long userId, Long id, LocalDate date, boolean admin) {
         Trip trip = find(userId, id);
         if (trip.getDate().equals(date)) return TripResponse.of(trip);
+        requireOpen(admin, trip.getDate(), trip.getSlot());
+        requireOpen(admin, date, trip.getSlot());
         trips.findByOwnerIdAndDateAndSlot(userId, date, trip.getSlot()).ifPresent(other -> {
             String slot = trip.getSlot() == TripSlot.MORNING ? "a morning" : "an evening";
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -199,10 +216,14 @@ public class TripService {
     }
 
     @Transactional
-    public void delete(Long userId, Long id) {
+    public void delete(Long userId, Long id, boolean admin) {
         Trip trip = find(userId, id);
+        requireOpen(admin, trip.getDate(), trip.getSlot());
         int paid = trip.getPaidRiderIds().size();
-        if (paid > 0) {
+        if (admin) {
+            // An admin may delete a paid ride: its payments go with it.
+            payments.findByTripIdIn(List.of(trip.getId())).forEach(payments::delete);
+        } else if (paid > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Can't delete this ride: "
                     + paid + (paid == 1 ? " rider has" : " riders have") + " paid for it.");
         }

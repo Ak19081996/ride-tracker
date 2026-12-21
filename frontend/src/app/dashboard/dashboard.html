@@ -1,4 +1,6 @@
-<app-top-bar title="Ride Tracker" [account]="showLogout" />
+@if (!admin) {
+  <app-top-bar title="Ride Tracker" [account]="showLogout" />
+}
 @if (showLogout) {
   <app-nav-tabs />
 }
@@ -19,7 +21,7 @@
       <button class="mcard add" type="button" (click)="addTrip()"><b>＋</b>Add trip</button>
     </section>
   } @else {
-    <button class="btn primary add-wide" type="button" (click)="addTrip()">＋ Add trip</button>
+    <button class="btn primary add-wide" type="button" (click)="addTrip()">＋ Add {{ admin ? 'ride' : 'trip' }}</button>
   }
 
   @if (error()) {
@@ -49,12 +51,20 @@
           <article class="slot-card" [class.evening]="slot === 'EVENING'">
             <div class="slot-head">
               <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }} <small>· {{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</small></span>
-              <button type="button" class="edit-btn" (click)="editSlot(d.date, slot, trip)">✎ Edit</button>
+              @if (open(d.date, slot)) {
+                <button type="button" class="edit-btn" (click)="editSlot(d.date, slot, trip)">✎ Edit</button>
+              } @else {
+                <span class="lock-tag">🔒 {{ lockLabel(d.date) }}</span>
+              }
             </div>
             @for (r of trip.riders; track r.name) {
               <div class="who-line">
                 <span><b>{{ r.name }}</b> @if (r.phone) {<small>{{ formatPhone(r.phone) }}</small>}</span>
-                @if (r.paid) {
+                @if (r.paid && admin) {
+                  <button type="button" class="tag tap unpay" (click)="unpay(trip, r.name)">
+                    {{ unpayAsk() === trip.id + ':' + r.name ? 'Tap again: not paid' : '↩ Mark not paid' }}
+                  </button>
+                } @else if (r.paid) {
                   <span class="tag pay-paid">✓ Paid 🔒</span>
                 } @else {
                   <button type="button" [class]="'tag tap pay-' + state(trip, r)" (click)="payRider(trip, r)">{{ payLabel[state(trip, r)] }} ›</button>
@@ -67,22 +77,33 @@
                 <small>paid in app</small>
               </div>
             }
-            @if (isPast(d.date)) {
-              <span class="share-btn off">📢 Share seats – not for past days</span>
-            } @else {
+            @if (!admin && open(d.date, slot)) {
               <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats on WhatsApp</button>
             }
           </article>
-        } @else {
+        } @else if (open(d.date, slot)) {
           <div class="add-row">
             <button type="button" class="add-slot" [class.evening]="slot === 'EVENING'" (click)="editSlot(d.date, slot, null)">
               + Add {{ slot === 'MORNING' ? 'morning' : 'evening' }} ride
             </button>
-            @if (!isPast(d.date)) {
+            @if (!admin) {
               <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
             }
           </div>
+        } @else {
+          <div class="slot-off">
+            <div class="slot-head">
+              <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }}</span>
+              <span class="lock-tag">🔒 {{ lockLabel(d.date) }}</span>
+            </div>
+            @if (lockLabel(d.date) === 'Time passed') {
+              <p>Rides can be added until {{ slot === 'MORNING' ? '1 PM' : '8 PM' }} on the day.</p>
+            }
+          </div>
         }
+      }
+      @if (!admin && lockLabel(d.date) === 'Past') {
+        <p class="past-note">Past rides can't be added, edited, moved or deleted. You can still mark people as paid. Ask an admin if something needs fixing.</p>
       }
       </div>
     } @else {

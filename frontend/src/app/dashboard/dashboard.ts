@@ -23,6 +23,8 @@ import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
 import { MarkPaidDialog, PayRide } from '../core/mark-paid-dialog';
 import { NavTabs } from '../core/nav-tabs';
 import { ShareSeatsDialog } from './share-seats';
+import { ACT_AS } from '../core/act-as';
+import { closedLabel, closedMessage, slotOpen } from '../core/slots';
 import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
 
 
@@ -35,8 +37,13 @@ import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } fro
 export class DashboardPage {
   private readonly trips = inject(TripService);
   protected readonly auth = inject(AuthService);
-  /** On claude.ai, Claude handles sign-in, so there is no Log out button. */
-  protected readonly showLogout = environment.mode !== 'claude';
+  /** Set when an admin is acting as a user: every ride can be changed, past or not. */
+  private readonly actAs = inject(ACT_AS, { optional: true });
+  protected readonly admin = !!this.actAs;
+  /** On claude.ai, Claude handles sign-in, so there is no Log out button; the admin page has its own bar. */
+  protected readonly showLogout = environment.mode !== 'claude' && !this.admin;
+  /** "Tap again" confirm for setting a paid rider back to not paid (admin only): "tripId:name". */
+  protected readonly unpayAsk = signal<string | null>(null);
   private readonly calendar = viewChild(FullCalendarComponent);
 
   private range: { from: string; to: string } | null = null;
@@ -82,6 +89,29 @@ export class DashboardPage {
         document.querySelectorAll('.fc .is-sel').forEach((el) => el.classList.remove('is-sel'));
         if (date) document.querySelectorAll(`.fc [data-date="${date}"]`).forEach((el) => el.classList.add('is-sel'));
       });
+    });
+  }
+
+  /** Can this slot still be added or changed? Users: until 1 PM / 8 PM on the day. Admins: always. */
+  protected open(date: string, slot: TripSlot): boolean {
+    return this.admin || slotOpen(date, slot);
+  }
+
+  protected lockLabel(date: string): string {
+    return closedLabel(date);
+  }
+
+  /** Admin: set a paid rider back to not paid, after a second tap. */
+  protected unpay(trip: Trip, name: string): void {
+    const key = `${trip.id}:${name}`;
+    if (this.unpayAsk() !== key) {
+      this.unpayAsk.set(key);
+      return;
+    }
+    this.unpayAsk.set(null);
+    this.trips.setPaid(trip.id, name, false).subscribe({
+      next: (saved) => this.loaded.update((list) => list.map((t) => (t.id === saved.id ? saved : t))),
+      error: (err) => this.showToast(errorMessage(err)),
     });
   }
 
@@ -137,6 +167,8 @@ export class DashboardPage {
         classNames: [t.slot === 'MORNING' ? 'trip-morning' : 'trip-evening'],
         // Always drawn at its slot's time, so in Week view it can only move to another day.
         durationEditable: false,
+        // Users can only drag rides that are still open.
+        startEditable: this.admin || slotOpen(t.date, t.slot),
         extendedProps: { trip: t },
       };
     }),
@@ -176,10 +208,17 @@ export class DashboardPage {
 
   protected addTrip(): void {
     const api = this.calendar()?.getApi();
-    // Default to today, or the day being looked at in Day view.
+    // Default to the next slot that's still open: today morning, today evening, then tomorrow morning.
+    // In Day view, the day being looked at.
     let date = new Date();
+    let slot: TripSlot = 'MORNING';
     if (api?.view.type === 'timeGridDay') date = api.getDate();
-    const slot: TripSlot = date.getHours() >= 13 ? 'EVENING' : 'MORNING';
+    const iso = toIsoDate(date);
+    if (!this.open(iso, 'MORNING') || date.getHours() >= 13) slot = 'EVENING';
+    if (!this.open(iso, slot)) {
+      date = addDays(new Date(), 1);
+      slot = 'MORNING';
+    }
     this.dialog.set({ date: toIsoDate(date), slot });
   }
 
@@ -266,6 +305,11 @@ export class DashboardPage {
     const to = toIsoDate(arg.event.start!);
     if (to === trip.date) {
       arg.revert(); // moved within the same day (Week view): snap back to its time
+      return;
+    }
+    if (!this.open(to, trip.slot)) {
+      arg.revert();
+      this.showToast(closedMessage(to, trip.slot));
       return;
     }
     const slotName = trip.slot === 'MORNING' ? 'morning' : 'evening';

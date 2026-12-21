@@ -1,5 +1,7 @@
 import { Component, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { prettyDate } from '../core/dates';
+import { prettyDate, toIsoDate } from '../core/dates';
+import { ACT_AS } from '../core/act-as';
+import { closedMessage, slotOpen } from '../core/slots';
 import { Rider, RiderRef, Trip, TripSlot, tripPeople } from '../core/models';
 import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
@@ -19,6 +21,12 @@ export interface TripDialogData {
 })
 export class TripDialog implements OnInit {
   private readonly api = inject(TripService);
+  /** An admin acting as a user may change anything, including taking off someone who has paid. */
+  protected readonly admin = !!inject(ACT_AS, { optional: true });
+  /** Users can't pick a day before today. */
+  protected readonly minDate = this.admin ? null : toIsoDate(new Date());
+  /** Admin: the paid rider tapped once (tap again to take them off). */
+  private removePaidAsk = '';
 
   readonly data = input.required<TripDialogData>();
   readonly closed = output<void>();
@@ -181,8 +189,16 @@ export class TripDialog implements OnInit {
   protected togglePick(name: string): void {
     const key = name.toLowerCase();
     if (this.paidNames().has(key) && this.riders().some((r) => r.name.toLowerCase() === key)) {
-      this.lockNote.set(`🔒 ${name} has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.`);
-      return;
+      if (!this.admin) {
+        this.lockNote.set(`🔒 ${name} has paid for this ride, so they can't be removed. Ask an admin if it's a mistake.`);
+        return;
+      }
+      if (this.removePaidAsk !== key) {
+        this.removePaidAsk = key;
+        this.lockNote.set(`⚠️ ${name} has paid. Tap again to take them off: their payment is removed from the Tracker too.`);
+        return;
+      }
+      this.removePaidAsk = '';
     }
     this.lockNote.set('');
     if (this.riders().some((r) => r.name.toLowerCase() === key)) {
@@ -219,6 +235,10 @@ export class TripDialog implements OnInit {
       return;
     }
     if (this.clash()) return;
+    if (!this.admin && !slotOpen(this.date(), this.slot())) {
+      this.error.set(closedMessage(this.date(), this.slot()));
+      return;
+    }
     const req = { date: this.date(), slot: this.slot(), riders: this.riders(), quickRide: this.quickRide() };
     const editing = this.editing();
     const call = editing ? this.api.update(editing.id, req) : this.api.create(req);
@@ -235,7 +255,7 @@ export class TripDialog implements OnInit {
 
   protected remove(): void {
     const trip = this.editing();
-    if (!trip || this.paidNames().size) return;
+    if (!trip || (this.paidNames().size && !this.admin)) return;
     if (!this.confirmDelete()) {
       this.confirmDelete.set(true);
       return;
