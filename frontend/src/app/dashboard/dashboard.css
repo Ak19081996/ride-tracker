@@ -271,7 +271,7 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(80px + env(safe-area-inset-bottom));
   z-index: 60;
   transform: translateX(-50%);
   display: flex;
@@ -301,4 +301,87 @@
   color: #94a3b8;
   text-align: center;
   cursor: default;
+}
+
+/* ---------- Design 2 ---------- */
+.money {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mcard {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #1e1b4b);
+  box-shadow: 0 6px 16px rgb(30 27 75 / 18%);
+}
+.mcard small {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.mcard strong {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.mcard span {
+  font-size: 12px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcard.collect {
+  background: linear-gradient(135deg, #fb923c, #e11d48);
+  box-shadow: 0 6px 16px rgb(225 29 72 / 18%);
+}
+.mcard.add {
+  flex: 0 0 82px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: #fbbf24;
+  color: #1e1b4b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgb(234 179 8 / 30%);
+}
+.mcard.add b {
+  font-size: 28px;
+  line-height: 1;
+}
+.add-wide {
+  margin-bottom: 12px;
+}
+.calendar-card {
+  border-radius: 22px;
+}
+.legend {
+  justify-content: center;
+  margin: 10px 2px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.legend .stats {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.day-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.day-title {
+  margin: 0 2px 10px;
+  font-size: 17px;
+  color: #1e1b4b;
 }

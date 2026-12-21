@@ -1,3 +1,4 @@
+import { TopBar } from '../core/top-bar';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -26,7 +27,7 @@ interface Day {
 /** The 💵 Tracker tab: money received, this month by default, filterable by dates. */
 @Component({
   selector: 'app-tracker',
-  imports: [NavTabs, MarkPaidDialog],
+  imports: [TopBar, NavTabs, MarkPaidDialog],
   templateUrl: './tracker.html',
   styleUrls: ['../dashboard/dashboard.css', './tracker.css'],
 })

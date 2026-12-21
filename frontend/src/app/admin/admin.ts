@@ -1,3 +1,4 @@
+import { TopBar } from '../core/top-bar';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
@@ -19,7 +20,7 @@ interface AdminUser {
 /** Admins only: every account, add users and set passwords. */
 @Component({
   selector: 'app-admin',
-  imports: [NavTabs],
+  imports: [TopBar, NavTabs],
   templateUrl: './admin.html',
   styleUrls: ['../dashboard/dashboard.css', '../people/people.css', './admin.css'],
 })

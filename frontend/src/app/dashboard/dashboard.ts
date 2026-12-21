@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { TopBar } from '../core/top-bar';
+import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
 import {
   CalendarOptions,
@@ -27,7 +28,7 @@ import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } fro
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog],
+  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -43,8 +44,10 @@ export class DashboardPage {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly dialog = signal<TripDialogData | null>(null);
-  /** The day popup: Morning and Evening for one date. */
-  protected readonly dayOpen = signal<string | null>(null);
+  /** The day shown under the calendar: Morning and Evening for one date (today to start with). */
+  protected readonly dayOpen = signal<string | null>(toIsoDate(new Date()));
+  /** Money at a glance: received this month (from the Tracker) and rides still to collect. */
+  protected readonly money = signal<{ received: number; dueRides: number; dueNames: string[] } | null>(null);
   /** The "Share seats" popup for one day. */
   protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, RiderLetter[]> } | null>(
     null,
@@ -69,6 +72,52 @@ export class DashboardPage {
     const find = (slot: TripSlot) => this.loaded().find((t) => t.date === date && t.slot === slot) ?? null;
     return { date, label: prettyDate(date), MORNING: find('MORNING'), EVENING: find('EVENING') };
   });
+
+  constructor() {
+    // Ring the chosen day in the calendar (the calendar redraws its cells, so re-apply after every load).
+    effect(() => {
+      const date = this.dayOpen();
+      this.loaded();
+      setTimeout(() => {
+        document.querySelectorAll('.fc .is-sel').forEach((el) => el.classList.remove('is-sel'));
+        if (date) document.querySelectorAll(`.fc [data-date="${date}"]`).forEach((el) => el.classList.add('is-sel'));
+      });
+    });
+  }
+
+  protected rupees(n: number): string {
+    return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+
+  private loadMoney(): void {
+    if (!this.showLogout) return; // the Claude build has no Tracker
+    const today = toIsoDate(new Date());
+    const monthStart = today.slice(0, 8) + '01';
+    this.trips.payments(monthStart, today).subscribe({
+      next: (list) =>
+        this.money.update((m) => ({
+          dueRides: m?.dueRides ?? 0,
+          dueNames: m?.dueNames ?? [],
+          received: list.reduce((sum, p) => sum + Number(p.amount), 0),
+        })),
+      error: () => {},
+    });
+    this.trips.list('2000-01-01', '2100-12-31').subscribe({
+      next: (all) => {
+        const now = new Date();
+        const names = new Map<string, string>();
+        let dueRides = 0;
+        for (const trip of all)
+          for (const r of trip.riders)
+            if (payState(trip, r, now) === 'due') {
+              dueRides++;
+              names.set(r.name.trim().toLowerCase(), r.name.trim());
+            }
+        this.money.update((m) => ({ received: m?.received ?? 0, dueRides, dueNames: [...names.values()] }));
+      },
+      error: () => {},
+    });
+  }
 
   protected readonly summary = computed(() => {
     const list = this.loaded();
@@ -189,10 +238,13 @@ export class DashboardPage {
     const byId = new Map(saved.map((t) => [t.id, t]));
     this.loaded.update((list) => list.map((t) => byId.get(t.id) ?? t));
     this.markPaid.set(null);
+    this.loadMoney();
   }
 
   protected openDay(date: string): void {
     this.dayOpen.set(date);
+    // Bring the day's rides into view below the calendar.
+    setTimeout(() => document.getElementById('day-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   }
 
   protected openShare(date: string, slot: TripSlot): void {
@@ -270,6 +322,11 @@ export class DashboardPage {
   private onDatesSet(arg: DatesSetArg): void {
     // FullCalendar's end date is exclusive.
     this.range = { from: toIsoDate(arg.start), to: toIsoDate(addDays(arg.end, -1)) };
+    const open = this.dayOpen();
+    if (open && (open < this.range.from || open > this.range.to)) {
+      const today = toIsoDate(new Date());
+      this.dayOpen.set(today >= this.range.from && today <= this.range.to ? today : null);
+    }
     this.reload();
   }
 
@@ -282,6 +339,7 @@ export class DashboardPage {
         this.loaded.set(list);
         this.loading.set(false);
       },
+      complete: () => this.loadMoney(),
       error: (err) => {
         this.loading.set(false);
         this.error.set(errorMessage(err));

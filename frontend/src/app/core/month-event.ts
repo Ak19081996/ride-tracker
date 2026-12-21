@@ -19,13 +19,13 @@ export function riderLetters(trip: Trip, now: Date): RiderLetter[] {
     .concat(Array.from({ length: Math.max(0, trip.quickRide) }, () => ({ letter: 'Q', state: 'qr' as const })));
 }
 
-/** A ride in the Month view: icon and count, then each rider's first letter coloured by payment. */
+/** A ride in the Month view: a small sun or moon, then each rider's first letter coloured by payment. */
 export function monthEventHtml(trip: Trip, now: Date): string {
-  const s = SLOT_TIMES[trip.slot];
   const letters = riderLetters(trip, now)
-    .map((l) => `<i class="pl pay-${l.state}">${escapeHtml(l.letter)}</i>`)
+    .map((l) => `<b class="ml pay-${l.state}">${escapeHtml(l.letter)}</b>`)
     .join('');
-  return `<div class="ev ev-month" title="${escapeHtml(tripPeople(trip).join(', '))}"><span class="ev-top">${s.icon}<b>${tripCount(trip)}</b></span><span class="ev-dots">${letters}</span></div>`;
+  const mark = trip.slot === 'MORNING' ? '<span class="mk am">☀</span>' : '<span class="mk pm">☾</span>';
+  return `<div class="ev ev-month ev-compact" title="${escapeHtml(tripPeople(trip).join(', '))} (${tripCount(trip)})">${mark}${letters}</div>`;
 }
 
 export function escapeHtml(s: string): string {

@@ -1,3 +1,4 @@
+import { TopBar } from '../core/top-bar';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -19,7 +20,7 @@ interface PersonStats {
 /** The People list: save names and phone numbers, edit or remove them. */
 @Component({
   selector: 'app-people',
-  imports: [NavTabs, RemindDialog, MarkPaidDialog],
+  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog],
   templateUrl: './people.html',
   styleUrls: ['../dashboard/dashboard.css', './people.css'],
 })
@@ -41,6 +42,8 @@ export class PeoplePage implements OnInit {
   protected readonly adding = signal(false);
 
   protected readonly search = signal('');
+  /** The "Add person" form opens from the yellow button. */
+  protected readonly showAdd = signal(false);
 
   // Inline edit
   protected readonly editingId = signal<Rider['id'] | null>(null);

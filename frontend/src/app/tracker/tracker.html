@@ -1,10 +1,4 @@
-<header class="topbar">
-  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
-  <div class="who">
-    <span class="user">{{ auth.username() }}</span>
-    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
-  </div>
-</header>
+<app-top-bar title="Tracker" />
 <app-nav-tabs />
 
 <main class="page">

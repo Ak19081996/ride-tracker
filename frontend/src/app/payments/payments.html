@@ -1,10 +1,4 @@
-<header class="topbar">
-  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
-  <div class="who">
-    <span class="user">{{ auth.username() }}</span>
-    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
-  </div>
-</header>
+<app-top-bar title="Payments" />
 <app-nav-tabs />
 
 <main class="page">
@@ -60,6 +54,7 @@
             }
             @for (r of trip.riders; track r.name) {
               <div class="rider">
+                <span class="av" [class]="'av pay-' + state(trip, r)" aria-hidden="true">{{ (r.name.trim()[0] || '?').toUpperCase() }}</span>
                 <div class="rider-info">
                   <span class="rider-name">{{ r.name }}</span>
                   @if (r.phone) {
@@ -75,7 +70,7 @@
                     [attr.aria-label]="'Remind ' + r.name + ' to pay on WhatsApp'"
                     (click)="openRemind(r)"
                   >
-                    💬 Remind
+                    💬
                   </button>
                 }
                 <button
@@ -89,7 +84,7 @@
                   [attr.aria-label]="r.name + (r.paid ? ' has paid. Paid cannot be changed back' : ' needs to pay. Tap to mark as paid')"
                   (click)="toggle(trip, r)"
                 >
-                  {{ r.paid ? '✓ Paid 🔒' : state(trip, r) === 'upcoming' ? 'Not paid yet' : 'Need to pay' }}
+                  {{ r.paid ? '✓ Paid 🔒' : state(trip, r) === 'upcoming' ? 'Not paid yet ›' : 'Need to pay ›' }}
                 </button>
                 </div>
               </div>
@@ -101,7 +96,7 @@
   }
 
   @if (!loading() && totals().trips) {
-    <p class="hint">Tap “💬 Remind” to send someone a WhatsApp message asking them to pay. Tap “Need to pay” (red) or “Not paid yet” (yellow, ride not taken yet) when someone pays. Paid can't be changed back; ask an admin if it was a mistake. Quick Ride riders pay in the app.</p>
+    <p class="hint">Tap 💬 to send someone a WhatsApp message asking them to pay. Tap “Need to pay” (red) or “Not paid yet” (yellow, ride not taken yet) when someone pays. Paid can't be changed back; ask an admin if it was a mistake. Quick Ride riders pay in the app.</p>
   }
 </main>
 

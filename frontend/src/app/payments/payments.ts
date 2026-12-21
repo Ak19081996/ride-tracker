@@ -1,3 +1,4 @@
+import { TopBar } from '../core/top-bar';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../core/auth.service';
 import { NavTabs } from '../core/nav-tabs';
@@ -30,7 +31,7 @@ const SLOT: Record<TripSlot, { icon: string; label: string }> = {
 /** Every trip, newest first, with a paid / need-to-pay switch for each WhatsApp rider. */
 @Component({
   selector: 'app-payments',
-  imports: [NavTabs, RemindDialog, MarkPaidDialog],
+  imports: [TopBar, NavTabs, RemindDialog, MarkPaidDialog],
   templateUrl: './payments.html',
   styleUrls: ['../dashboard/dashboard.css', './payments.css'],
 })

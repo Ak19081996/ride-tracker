@@ -1,15 +1,22 @@
-<header class="topbar">
-  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
-  <div class="who">
-    <span class="user">{{ auth.username() }}</span>
-    <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
-  </div>
-</header>
+<app-top-bar title="People" />
 <app-nav-tabs />
 
 <main class="page">
+  <input
+    class="search"
+    type="search"
+    placeholder="🔍 Search people"
+    aria-label="Search people"
+    [value]="search()"
+    (input)="search.set($any($event.target).value)"
+  />
+
+  <button class="add-person" type="button" [attr.aria-expanded]="showAdd()" (click)="showAdd.set(!showAdd())">
+    {{ showAdd() ? '✕ Close' : '＋ Add person' }}
+  </button>
+  @if (showAdd()) {
   <section class="add-card">
-    <h2>+ Add a person</h2>
+    <h2>New person</h2>
     <div class="two">
       <div>
         <label for="new-name">Name</label>
@@ -47,14 +54,7 @@
     </button>
   </section>
 
-  <input
-    class="search"
-    type="search"
-    placeholder="🔍 Search people"
-    aria-label="Search people"
-    [value]="search()"
-    (input)="search.set($any($event.target).value)"
-  />
+  }
 
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
@@ -63,7 +63,7 @@
   @if (loading()) {
     <p class="hint">Loading people…</p>
   } @else if (!people().length) {
-    <p class="empty">No one saved yet. Add someone above, or they're added when you save a trip.</p>
+    <p class="empty">No one saved yet. Tap “＋ Add person”, or they're added when you save a trip.</p>
   } @else if (!shown().length) {
     <p class="empty">No one matches “{{ search() }}”.</p>
   } @else {
@@ -98,37 +98,39 @@
             }
           </div>
         } @else {
-          <div class="person">
-            <div class="avatar" aria-hidden="true">{{ initial(p) }}</div>
-            <div class="pinfo">
-              <b>{{ p.name }}</b>
-              <span>
-                @if (p.phone) {
-                  <a [href]="'tel:' + p.phone">{{ formatPhone(p.phone) }}</a>
-                } @else {
-                  No phone
-                }
-                · {{ statsFor(p).rides ? statsFor(p).rides + (statsFor(p).rides === 1 ? ' ride' : ' rides') : 'no rides yet' }}
-              </span>
+          <div class="pcard">
+            <div class="person">
+              <div class="avatar" [class]="'avatar c' + (initial(p).charCodeAt(0) % 4)" aria-hidden="true">{{ initial(p) }}</div>
+              <div class="pinfo">
+                <b>{{ p.name }}</b>
+                <span>
+                  @if (p.phone) {
+                    <a [href]="'tel:' + p.phone">{{ formatPhone(p.phone) }}</a>
+                  } @else {
+                    No phone
+                  }
+                  · {{ statsFor(p).rides ? statsFor(p).rides + (statsFor(p).rides === 1 ? ' ride' : ' rides') : '0 rides' }}
+                </span>
+              </div>
+              @if (statsFor(p).due) {
+                <button type="button" class="owe due tap" [attr.aria-label]="'Mark ' + p.name + '\'s rides as paid'" (click)="openMarkPaid(p)">
+                  {{ statsFor(p).due }} to pay ›
+                </button>
+              } @else if (statsFor(p).upcoming) {
+                <span class="owe upcoming">{{ statsFor(p).upcoming }} upcoming</span>
+              } @else if (statsFor(p).rides) {
+                <span class="owe paid">All paid ✓</span>
+              } @else {
+                <span class="owe none">No rides yet</span>
+              }
             </div>
-            @if (statsFor(p).due) {
-              <button type="button" class="owe due tap" [attr.aria-label]="'Mark ' + p.name + '\'s rides as paid'" (click)="openMarkPaid(p)">
-                {{ statsFor(p).due }} to pay ›
-              </button>
-            } @else if (statsFor(p).upcoming) {
-              <span class="owe upcoming">{{ statsFor(p).upcoming }} upcoming</span>
-            } @else if (statsFor(p).rides) {
-              <span class="owe paid">All paid</span>
-            }
-            <button type="button" class="icon" [attr.aria-label]="'Edit ' + p.name" (click)="startEdit(p)">✎</button>
-          </div>
-          @if (statsFor(p).due) {
-            <div class="row-act">
-              <button type="button" class="remind" [class.off]="!p.phone" [attr.aria-label]="'Remind ' + p.name + ' to pay on WhatsApp'" (click)="openRemind(p)">
+            <div class="pacts">
+              <button type="button" class="pact" [class.off]="!p.phone || !statsFor(p).due" [disabled]="!statsFor(p).due" [attr.aria-label]="'Remind ' + p.name + ' to pay on WhatsApp'" (click)="openRemind(p)">
                 💬 Remind to pay
               </button>
+              <button type="button" class="pact" [attr.aria-label]="'Edit ' + p.name" (click)="startEdit(p)">✎ Edit</button>
             </div>
-          }
+          </div>
         }
       }
     </section>

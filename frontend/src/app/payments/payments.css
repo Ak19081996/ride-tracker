@@ -184,3 +184,109 @@
 .pay.locked {
   cursor: default;
 }
+
+/* ---------- Design 2 ---------- */
+.total {
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 18px;
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(15 23 42 / 12%);
+}
+.total strong {
+  order: 2;
+  font-size: 24px;
+  color: #fff !important;
+}
+.total span {
+  order: 1;
+  font-size: 12px;
+  color: #fff;
+  opacity: 0.9;
+}
+.total.due { background: linear-gradient(135deg, #fb923c, #e11d48); }
+.total.upcoming { background: linear-gradient(135deg, #facc15, #ca8a04); }
+.total.upcoming strong, .total.upcoming span { color: #422006 !important; }
+.total.paid { background: linear-gradient(135deg, #6366f1, #1e1b4b); }
+.filter button.active {
+  color: var(--brand);
+}
+.month {
+  font-size: 12px;
+  color: #94a3b8;
+  letter-spacing: 0.06em;
+}
+.day-card {
+  border-radius: 20px;
+  padding: 12px 12px 6px;
+}
+.day-date {
+  color: #1e1b4b;
+  font-weight: 800;
+}
+.trip,
+.trip.evening {
+  padding: 0;
+  border-left: 0;
+  background: none;
+}
+.trip-head {
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #ffedd5;
+  color: #9a3412;
+}
+.trip.evening .trip-head {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.trip-count {
+  font-size: 13px;
+}
+.qr-line {
+  padding: 4px 4px 0;
+}
+.rider {
+  justify-content: flex-start;
+  border-top: 0;
+  padding: 4px 2px;
+}
+.rider-info {
+  flex: 1;
+}
+.av {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+.av.pay-due { background: var(--pay-due-soft); color: var(--pay-due); }
+.av.pay-paid { background: var(--pay-paid-soft); color: var(--pay-paid); }
+.av.pay-upcoming { background: var(--pay-upcoming-soft); color: var(--pay-upcoming); }
+.rider-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rider-actions .remind {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  font-size: 15px;
+}
+.rider-actions .remind.off {
+  opacity: 0.45;
+}
+.pay {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+}

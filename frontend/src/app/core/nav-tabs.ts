@@ -22,49 +22,49 @@ import { AuthService } from './auth.service';
     }
   `,
   styles: `
+    /* iPhone-style tab bar, fixed at the bottom of the screen. */
     .nav-tabs {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
       display: flex;
-      gap: 4px;
-      max-width: 1000px;
-      margin: 12px auto 0;
-      padding: 4px;
-      background: var(--border);
-      border-radius: 12px;
-      width: calc(100% - 24px);
+      justify-content: center;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      background: rgb(255 255 255 / 96%);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
     a {
       flex: 1;
+      max-width: 160px;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 9px 2px;
-      border-radius: 9px;
+      gap: 1px;
+      padding: 4px 2px;
+      font-size: 11.5px;
       font-weight: 600;
-      font-size: 14px;
       color: var(--muted);
       text-decoration: none;
       white-space: nowrap;
     }
     i {
       font-style: normal;
+      font-size: 22px;
+      line-height: 1.15;
+      filter: grayscale(0.6);
+      opacity: 0.75;
     }
     a.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+      color: var(--brand);
+      font-weight: 800;
     }
-    /* On a phone: icon above the label */
-    @media (max-width: 480px) {
-      a {
-        flex-direction: column;
-        gap: 1px;
-        padding: 6px 2px;
-        font-size: 12px;
-      }
-      i {
-        font-size: 17px;
-      }
+    a.active i {
+      filter: none;
+      opacity: 1;
     }
   `,
 })

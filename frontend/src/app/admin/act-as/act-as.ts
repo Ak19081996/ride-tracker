@@ -1,3 +1,4 @@
+import { TopBar } from '../../core/top-bar';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -28,7 +29,7 @@ interface AdminUser {
  */
 @Component({
   selector: 'app-act-as',
-  imports: [FullCalendarModule, NavTabs],
+  imports: [TopBar, FullCalendarModule, NavTabs],
   templateUrl: './act-as.html',
   styleUrls: ['../../dashboard/dashboard.css', './act-as.css'],
 })

@@ -1,30 +1,26 @@
-<header class="topbar">
-  <div class="brand"><span aria-hidden="true">🚗</span> Ride Tracker</div>
-  @if (showLogout) {
-    <div class="who">
-      <span class="user">{{ auth.username() }}</span>
-      <button class="btn ghost small" type="button" (click)="auth.logout()">Log out</button>
-    </div>
-  }
-</header>
+<app-top-bar title="Ride Tracker" [account]="showLogout" />
 @if (showLogout) {
   <app-nav-tabs />
 }
 
 <main class="page">
-  <section class="actions">
-    <div class="stats">
-      <span><strong>{{ summary().trips }}</strong> trips</span>
-      <span><strong>{{ summary().people }}</strong> people</span>
-      @if (summary().quickRide) {
-        <span><strong>{{ summary().quickRide }}</strong> Quick Ride</span>
-      }
-      @if (loading()) {
-        <span class="muted">Loading…</span>
-      }
-    </div>
-    <button class="btn primary add" type="button" (click)="addTrip()">+ Add Trip</button>
-  </section>
+  @if (showLogout) {
+    <section class="money" aria-label="This month">
+      <div class="mcard received">
+        <small>This month</small>
+        <strong>{{ money() ? rupees(money()!.received) : '…' }}</strong>
+        <span>received</span>
+      </div>
+      <div class="mcard collect">
+        <small>To collect</small>
+        <strong>{{ money() ? money()!.dueRides + (money()!.dueRides === 1 ? ' ride' : ' rides') : '…' }}</strong>
+        <span>{{ money()?.dueNames?.length ? money()!.dueNames.join(', ') : 'all paid 🎉' }}</span>
+      </div>
+      <button class="mcard add" type="button" (click)="addTrip()"><b>＋</b>Add trip</button>
+    </section>
+  } @else {
+    <button class="btn primary add-wide" type="button" (click)="addTrip()">＋ Add trip</button>
+  }
 
   @if (error()) {
     <p class="error" role="alert">
@@ -32,30 +28,22 @@
     </p>
   }
 
-  <div class="legend" aria-label="Colour key">
-    <span class="chip morning">🌅 Morning</span>
-    <span class="chip evening">🌙 Evening</span>
-    <span><i class="dot pay-due"></i>Not paid</span>
-    <span><i class="dot pay-paid"></i>Paid</span>
-    <span><i class="dot pay-upcoming"></i>Upcoming</span>
-    <span><i class="dot pay-qr"></i>Quick Ride</span>
-  </div>
-
   <section class="calendar-card">
     <full-calendar [options]="options()" />
-  </section>
 
-  <p class="hint">Tap a day to see or edit its Morning and Evening rides. Press and hold a ride to drag it to another day.</p>
-</main>
+    <div class="legend" aria-label="Colour key">
+      <span><i class="dot pay-due"></i>Not paid</span>
+      <span><i class="dot pay-paid"></i>Paid</span>
+      <span><i class="dot pay-upcoming"></i>Upcoming</span>
+      <span><i class="dot pay-qr"></i>Quick Ride</span>
+      <span class="stats">
+        {{ summary().trips }} trips · {{ summary().people }} people@if (summary().quickRide) { · {{ summary().quickRide }} Quick Ride}@if (loading()) { · Loading…}
+      </span>
+    </div>
 
-@if (day(); as d) {
-  <div class="day-layer">
-    <div class="backdrop" (click)="dayOpen.set(null)"></div>
-    <section class="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-title">
-      <div class="day-head">
-        <h2 id="day-title">📅 {{ d.label }}</h2>
-        <button type="button" class="icon-btn" aria-label="Close" (click)="dayOpen.set(null)">✕</button>
-      </div>
+    @if (day(); as d) {
+      <div class="day-panel" id="day-panel" aria-live="polite">
+        <h2 class="day-title">{{ d.label }}</h2>
       @for (slot of slots; track slot) {
         @if (d[slot]; as trip) {
           <article class="slot-card" [class.evening]="slot === 'EVENING'">
@@ -96,9 +84,14 @@
           </div>
         }
       }
-    </section>
-  </div>
-}
+      </div>
+    } @else {
+      <p class="hint">Tap a day to see its Morning and Evening rides.</p>
+    }
+  </section>
+
+  <p class="hint">Press and hold a ride to drag it to another day.</p>
+</main>
 
 @if (share(); as sh) {
   <app-share-seats [date]="sh.date" [slot]="sh.slot" [taken]="sh.taken" (closed)="share.set(null)" />
