@@ -82,8 +82,11 @@
                 @if (open(d.date, slot)) {
                   <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
                 }
-                <button type="button" class="msg-btn" (click)="message.set({ date: d.date, slot: slot, riders: trip.riders, quickRide: trip.quickRide ?? 0 })">💬 Message riders</button>
+                <button type="button" class="msg-btn" [disabled]="rideOver(trip)" (click)="message.set({ date: d.date, slot: slot, riders: trip.riders, quickRide: trip.quickRide ?? 0 })">💬 Message riders</button>
               </div>
+              <p class="msg-why">
+                {{ rideOver(trip) ? '🔒 Ride time passed (after ' + msgUntil[slot] + ')' : 'Can message until ' + msgUntil[slot] }}
+              </p>
             }
           </article>
         } @else if (open(d.date, slot)) {

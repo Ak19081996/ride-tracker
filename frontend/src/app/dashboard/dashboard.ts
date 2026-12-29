@@ -16,7 +16,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
 import { addDays, prettyDate, toIsoDate } from '../core/dates';
 import { Trip, TripSlot, tripCount, tripPeople } from '../core/models';
-import { PAY_LABEL, PayState, payState } from '../core/payment';
+import { PAY_LABEL, PayState, payState, rideTaken } from '../core/payment';
 import { formatPhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
 import { TripDialog, TripDialogData } from '../trip-dialog/trip-dialog';
@@ -72,6 +72,12 @@ export class DashboardPage {
   /** Seats can be shared for today and later days only. */
   /** The "Message riders" popup for one ride. */
   protected readonly message = signal<{ date: string; slot: TripSlot; riders: RiderRef[]; quickRide: number } | null>(null);
+
+  /** Message riders turns off once the ride has happened (10 AM / 7 PM, as for "Not paid"). */
+  protected rideOver(trip: Trip): boolean {
+    return rideTaken(trip, new Date());
+  }
+  protected readonly msgUntil: Record<TripSlot, string> = { MORNING: '10 AM', EVENING: '7 PM' };
 
   protected isPast(date: string): boolean {
     return date < toIsoDate(new Date());

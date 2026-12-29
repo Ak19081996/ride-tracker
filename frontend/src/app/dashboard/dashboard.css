@@ -445,3 +445,14 @@
   font-weight: 800;
   cursor: pointer;
 }
+.msg-btn:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: default;
+}
+.msg-why {
+  margin: 6px 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: right;
+}

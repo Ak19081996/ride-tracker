@@ -7,7 +7,7 @@ import { NavTabs } from '../core/nav-tabs';
 import { payState } from '../core/payment';
 import { formatPhone, normalizePhone } from '../core/phone';
 import { TripService, errorMessage } from '../core/trip.service';
-import { UnpaidRide, unpaidRides } from '../core/remind';
+import { UnpaidRide, unpaidRides, whatsappNumber } from '../core/remind';
 import { RemindDialog } from '../core/remind-dialog';
 import { SendQrDialog } from '../core/send-qr-dialog';
 import { environment } from '../../environments/environment';
@@ -133,6 +133,15 @@ export class PeoplePage implements OnInit {
     }
     this.error.set('');
     this.remind.set({ name: p.name, phone: p.phone, rides: unpaidRides(this.trips(), p.name) });
+  }
+
+  /** Opens your WhatsApp chat with this person (nothing typed). */
+  protected chatLink(phone: string): string {
+    return `https://wa.me/${whatsappNumber(phone)}`;
+  }
+
+  protected noNumber(p: Rider): void {
+    this.error.set(`Add ${p.name}'s number (tap ✎ Edit) to chat on WhatsApp.`);
   }
 
   protected initial(p: Rider): string {

@@ -301,3 +301,20 @@ button.owe.tap {
   background: #f8fafc;
   color: #cbd5e1;
 }
+.wa-chat {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+  cursor: pointer;
+}
+.wa-chat.off {
+  background: #e2e8f0;
+  color: #94a3b8;
+}
