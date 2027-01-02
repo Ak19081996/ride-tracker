@@ -132,9 +132,11 @@ export class DashboardPage {
 
   private loadMoney(): void {
     if (!this.showLogout) return; // the Claude build has no Tracker
-    const today = toIsoDate(new Date());
-    const monthStart = today.slice(0, 8) + '01';
-    this.trips.payments(monthStart, today).subscribe({
+    // Money for rides taken this month, by the ride's date: a December ride paid on 2 January counts for December.
+    const now = new Date();
+    const monthStart = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const monthEnd = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+    this.trips.ridePayments(monthStart, monthEnd).subscribe({
       next: (list) =>
         this.money.update((m) => ({
           dueRides: m?.dueRides ?? 0,
