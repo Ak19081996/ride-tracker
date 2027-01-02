@@ -54,6 +54,18 @@ export class ShareSeatsDialog implements OnInit {
   protected readonly withLink = signal(this.canRequest && localStorage.getItem(SHARE_LINK_KEY) === 'on');
   /** Seats in the car: from your seat request link settings, else 3. */
   private readonly carSeats = signal(CAR_SEATS);
+  /** The request link is in the message (ticked, and the link is on). */
+  protected readonly linkIncluded = computed(() => this.withLink() && !!this.requestLink()?.enabled);
+  /** Riders can ask for the ride(s) in the message once it's sent or copied. */
+  private recordShare(): void {
+    if (!this.linkIncluded()) return;
+    const slots: TripSlot[] = this.choice() === 'BOTH' ? ['MORNING', 'EVENING'] : [this.choice() as TripSlot];
+    void this.requests.shareRides(this.date(), slots);
+  }
+  protected readonly sharedFor = computed(() => {
+    const c = this.choice();
+    return `${dayLabel(this.date())} · ${c === 'BOTH' ? 'Morning and Evening' : c === 'MORNING' ? 'Morning' : 'Evening'}`;
+  });
   private seatsTouched = false;
   protected readonly choice = signal<Choice>('MORNING');
   protected readonly legs = signal<Record<TripSlot, Leg>>({
@@ -87,7 +99,7 @@ export class ShareSeatsDialog implements OnInit {
       lines.push(...block(slot, slot === 'MORNING' ? '🌅 Morning ride' : '🌙 Evening ride'));
     }
     const link = this.requestLink();
-    if (this.withLink() && link?.enabled) lines.push('', '🙋 Ask for a seat:', requestUrl(link.token));
+    if (this.linkIncluded()) lines.push('', '🙋 Ask for a seat:', requestUrl(link!.token, this.date(), this.choice()));
     return lines.join('\n');
   });
 
@@ -138,6 +150,7 @@ export class ShareSeatsDialog implements OnInit {
   /** Group link mode: copy the message first so it can be pasted in the group. */
   /** Sending hands over to WhatsApp, so the popup closes: it's gone when you come back. */
   protected onSend(): void {
+    this.recordShare();
     if (this.groupLink()) void this.copy();
     // A moment later, so the copy and the WhatsApp link both go through first.
     setTimeout(() => this.closed.emit(), 400);
@@ -182,6 +195,7 @@ export class ShareSeatsDialog implements OnInit {
   }
 
   protected async copy(): Promise<void> {
+    this.recordShare();
     try {
       await navigator.clipboard.writeText(this.message());
       this.copied.set(true);

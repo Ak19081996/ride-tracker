@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TripSlot } from '../core/models';
+import { AuthService } from '../core/auth.service';
 
 export type RequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
 
@@ -41,6 +42,7 @@ export interface RequestLink {
 export class SeatRequestsService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/api/seat-requests`;
+  private readonly auth = inject(AuthService);
 
   /** Last loaded list, shared by the Calendar banner and the requests sheet. */
   readonly list = signal<SeatRequest[]>([]);
@@ -76,14 +78,34 @@ export class SeatRequestsService {
     return this.http.post<RequestLink>(`${this.base}/link/new`, null).pipe(tap((l) => this.link.set(l)));
   }
 
+  /**
+   * Share seats sent the request link for these rides, so riders can ask for them.
+   * keepalive: the request still goes through when WhatsApp opens and this page goes to the background.
+   */
+  shareRides(date: string, slots: TripSlot[]): Promise<boolean> {
+    const token = this.auth.token();
+    if (!token) return Promise.resolve(false);
+    return fetch(`${this.base}/shared`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ date, slots }),
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
+  }
+
   private replace(r: SeatRequest): void {
     this.list.update((all) => all.map((x) => (x.id === r.id ? r : x)));
   }
 }
 
-/** The address riders open: https://…/ride/<code> */
-export function requestUrl(token: string): string {
-  return `${location.origin}/ride/${token}`;
+/** The address riders open: https://…/ride/<code>, or for one shared ride …?day=2027-01-03&rides=m (m, e or b). */
+export function requestUrl(token: string, day?: string, rides?: TripSlot | 'BOTH'): string {
+  const url = `${location.origin}/ride/${token}`;
+  if (!day) return url;
+  const r = rides === 'MORNING' ? 'm' : rides === 'EVENING' ? 'e' : 'b';
+  return `${url}?day=${day}&rides=${r}`;
 }
 
 /** Requests the driver still has to answer. */

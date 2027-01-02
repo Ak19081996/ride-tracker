@@ -11,7 +11,7 @@ import { dayLabel } from '../dashboard/share-seats';
 interface RideOption {
   date: string;
   slot: TripSlot;
-  state: 'OPEN' | 'FULL' | 'CLOSED';
+  state: 'OPEN' | 'FULL' | 'CLOSED' | 'NOT_PLANNED';
   seatsLeft: number;
 }
 interface MyRequest {
@@ -24,7 +24,9 @@ interface MyRequest {
 }
 interface Info {
   driver: string;
-  daysAhead: number;
+  /** The ride(s) from the shared link. */
+  shared: RideOption[];
+  /** Other planned rides still open. */
   rides: RideOption[];
   mine: MyRequest[];
 }
@@ -139,7 +141,27 @@ function clientId(): string {
             <input type="tel" inputmode="tel" autocomplete="tel" maxlength="25" [value]="phoneIn()" (input)="phoneIn.set($any($event.target).value)" />
           </label>
 
-          <div class="lbl">Which rides?</div>
+          @if (sharedOpts().length) {
+            <div class="sec">🔗 The ride {{ info()!.driver }} shared</div>
+            @if (sharedNote(); as note) {
+              <div class="gone">⏰ {{ note }}</div>
+            } @else {
+              <div class="shared">
+                <div class="sday">{{ day(sharedOpts()[0].date) }}{{ sharedOpts().length === 2 ? ' · going and return' : '' }}</div>
+                <div class="one">
+                  @for (o of sharedOpts(); track o.slot) {
+                    <button type="button" class="sl" [class.on]="picked().has(key(o))" [disabled]="!pickable(o)" [attr.aria-pressed]="picked().has(key(o))" (click)="toggle(o)">
+                      {{ slotIcon(o.slot) }} {{ slotLabel(o.slot) }}{{ picked().has(key(o)) ? ' ✓' : '' }}
+                      <small>{{ optionNote(o) }}</small>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            <div class="sec">Other rides {{ info()!.driver }} is driving</div>
+          } @else {
+            <div class="sec">Rides {{ info()!.driver }} is driving</div>
+          }
           @for (d of days(); track d.date) {
             <div class="dayr">
               <b>{{ day(d.date) }}</b>
@@ -150,6 +172,13 @@ function clientId(): string {
                 </button>
               }
             </div>
+          } @empty {
+            <p class="info">{{ sharedOpts().length ? 'No other rides planned right now.' : 'No rides planned right now.' }}</p>
+          }
+          @if (nothingOpen()) {
+            <p class="info center">{{ info()!.driver }} has no open rides right now. Check the group for the next one.</p>
+          } @else if (days().length) {
+            <p class="info">Only rides {{ info()!.driver }} has shared or planned are shown.</p>
           }
 
           <label class="fld">
@@ -172,7 +201,13 @@ function clientId(): string {
 export class RideRequestPage implements OnInit {
   private readonly http = inject(HttpClient);
   /** From the address: /ride/<token> */
-  private readonly token = inject(ActivatedRoute).snapshot.paramMap.get('token') ?? '';
+  private readonly route = inject(ActivatedRoute).snapshot;
+  private readonly token = this.route.paramMap.get('token') ?? '';
+  /** From a Share seats link: ?day=2027-01-03&rides=m|e|b */
+  private readonly sharedDay = /^\d{4}-\d{2}-\d{2}$/.test(this.route.queryParamMap.get('day') ?? '') ? this.route.queryParamMap.get('day')! : '';
+  private readonly sharedRides = ['m', 'e', 'b'].includes(this.route.queryParamMap.get('rides') ?? '') ? this.route.queryParamMap.get('rides')! : 'b';
+  /** The shared ride is picked for the rider the first time the page loads. */
+  private prePicked = false;
 
   protected readonly info = signal<Info | null>(null);
   protected readonly broken = signal('');
@@ -190,6 +225,27 @@ export class RideRequestPage implements OnInit {
   protected readonly first = computed(() => this.name().trim().split(/\s+/)[0] ?? '');
   protected readonly anySent = computed(() => this.results().some((r) => r.outcome === 'SENT' || r.outcome === 'UPDATED'));
   protected readonly confirmedWithContact = computed(() => (this.info()?.mine ?? []).filter((m) => m.status === 'ACCEPTED' && m.contact));
+
+  /** The shared ride(s): one day. */
+  protected readonly sharedOpts = computed(() => this.info()?.shared ?? []);
+  protected readonly sharedNote = computed(() => {
+    const s = this.sharedOpts();
+    if (!s.length || s.some((o) => o.state === 'OPEN' || o.state === 'FULL' || this.mineFor(o))) return '';
+    const what = `${dayLabel(s[0].date)} · ${s.length === 2 ? 'Morning and Evening' : SLOT[s[0].slot].label}`;
+    if (s.every((o) => o.state === 'CLOSED')) {
+      const t = new Date();
+      const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      if (s[0].date < today) return `${what} has already passed.`;
+      const cut = s.length === 2 ? '1 PM for morning, 8 PM for evening' : s[0].slot === 'MORNING' ? '1 PM' : '8 PM';
+      return `${what} has closed (requests close at ${cut} on the day).`;
+    }
+    return `${what} isn't open for requests.`;
+  });
+  protected readonly nothingOpen = computed(() => {
+    const i = this.info();
+    if (!i) return false;
+    return ![...i.shared, ...i.rides].some((o) => this.pickable(o));
+  });
 
   protected readonly days = computed(() => {
     const out: { date: string; options: RideOption[] }[] = [];
@@ -218,11 +274,18 @@ export class RideRequestPage implements OnInit {
   }
 
   private load(): void {
-    this.http.get<Info>(this.url(`?client=${this.client}`)).subscribe({
+    const shared = this.sharedDay ? `&day=${this.sharedDay}&rides=${this.sharedRides}` : '';
+    this.http.get<Info>(this.url(`?client=${this.client}${shared}`)).subscribe({
       next: (i) => {
         this.info.set(i);
+        const all = [...i.shared, ...i.rides];
         // Drop picks that can't be asked for any more.
-        this.picked.update((p) => new Set([...p].filter((k) => i.rides.some((o) => this.key(o) === k && this.pickable(o)))));
+        this.picked.update((p) => new Set([...p].filter((k) => all.some((o) => this.key(o) === k && this.pickable(o)))));
+        if (!this.prePicked) {
+          this.prePicked = true;
+          const pre = i.shared.filter((o) => this.pickable(o)).map((o) => this.key(o));
+          if (pre.length) this.picked.update((p) => new Set([...p, ...pre]));
+        }
       },
       error: (e) => this.broken.set(e?.status === 404 ? errorMessage(e) : 'Could not load. Check your internet and open the link again.'),
     });
@@ -245,6 +308,7 @@ export class RideRequestPage implements OnInit {
     const mine = this.mineFor(o);
     if (mine) return mine.status === 'ACCEPTED' ? 'Confirmed ✓' : 'Asked ✓';
     if (o.state === 'CLOSED') return 'Closed';
+    if (o.state === 'NOT_PLANNED') return 'Not open';
     if (o.state === 'FULL') return 'Full';
     return o.seatsLeft === 1 ? '1 seat left' : `${o.seatsLeft} seats left`;
   }

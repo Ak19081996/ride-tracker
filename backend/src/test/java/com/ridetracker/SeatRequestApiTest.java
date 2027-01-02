@@ -66,6 +66,16 @@ class SeatRequestApiTest {
                 "{\"mobile\":\"9847012345\",\"username\":\"ak\",\"password\":\"p\",\"confirmPassword\":\"p\"}")
                 .andExpect(status().isCreated())).get("token").asText();
         token = body(as(user, get("/api/seat-requests/link"), "").andExpect(status().isOk())).get("token").asText();
+        // Rides shared with the request link (Share seats), so riders can ask for them
+        share("2026-11-02", "EVENING");
+        share("2026-11-04", "MORNING", "EVENING");
+        share("2026-11-06", "EVENING");
+        share("2026-11-07", "EVENING");
+    }
+
+    void share(String date, String... slots) throws Exception {
+        as(user, post("/api/seat-requests/shared"), "{\"date\":\"" + date + "\",\"slots\":[\"" + String.join("\",\"", slots) + "\"]}")
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -86,18 +96,21 @@ class SeatRequestApiTest {
     }
 
     @Test
-    void riderPageShowsOpenClosedAndFullRidesWithoutNames() throws Exception {
+    void riderPageShowsOnlyPlannedRidesAndNoNames() throws Exception {
         as(user, post("/api/trips"), "{\"date\":\"2026-11-03\",\"slot\":\"MORNING\",\"riders\":[\"Athira\",\"Kiran\"],\"quickRide\":1}")
                 .andExpect(status().isCreated());
         as(user, post("/api/trips"), "{\"date\":\"2026-11-03\",\"slot\":\"EVENING\",\"riders\":[\"Athira\"]}")
                 .andExpect(status().isCreated());
         JsonNode info = body(as(null, get("/api/public/ride/" + token), "").andExpect(status().isOk()));
         assertEquals("ak", info.get("driver").asText());
-        assertEquals(14, info.get("rides").size());
-        assertEquals("CLOSED", info.get("rides").get(0).get("state").asText()); // today morning, after 1 PM
-        assertEquals("OPEN", info.get("rides").get(1).get("state").asText());   // today evening
-        assertEquals("FULL", info.get("rides").get(2).get("state").asText());   // 3 Nov morning: 2 + 1 Quick Ride
-        assertEquals(2, info.get("rides").get(3).get("seatsLeft").asInt());
+        assertEquals(0, info.get("shared").size());
+        // Planned: 2 Nov evening (shared), 3 Nov morning (trip, full: 2 + 1 Quick Ride) and evening (trip),
+        // 4 Nov both, 6 Nov and 7 Nov evenings. Nothing else.
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (JsonNode r : info.get("rides")) keys.add(r.get("date").asText() + " " + r.get("slot").asText() + " " + r.get("state").asText());
+        assertEquals(java.util.List.of("2026-11-02 EVENING OPEN", "2026-11-03 MORNING FULL", "2026-11-03 EVENING OPEN",
+                "2026-11-04 MORNING OPEN", "2026-11-04 EVENING OPEN", "2026-11-06 EVENING OPEN", "2026-11-07 EVENING OPEN"), keys);
+        assertEquals(2, info.get("rides").get(2).get("seatsLeft").asInt());
         String raw = info.toString();
         org.junit.jupiter.api.Assertions.assertFalse(raw.contains("Athira") || raw.contains("9847012345"), raw);
         // A wrong or switched-off link doesn't work
@@ -105,6 +118,42 @@ class SeatRequestApiTest {
         as(user, put("/api/seat-requests/link"), "{\"enabled\":false}").andExpect(status().isOk());
         as(null, get("/api/public/ride/" + token), "").andExpect(status().isNotFound());
         ask("Meera", "9961044556", "c1", ride("2026-11-04", "MORNING")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sharedLinkShowsItsRideFirst() throws Exception {
+        // Morning of 4 Nov, shared: shown first, not repeated below
+        JsonNode a = body(as(null, get("/api/public/ride/" + token + "?day=2026-11-04&rides=m"), ""));
+        assertEquals(1, a.get("shared").size());
+        assertEquals("MORNING", a.get("shared").get(0).get("slot").asText());
+        assertEquals("OPEN", a.get("shared").get(0).get("state").asText());
+        for (JsonNode r : a.get("rides")) org.junit.jupiter.api.Assertions.assertFalse(
+                r.get("date").asText().equals("2026-11-04") && r.get("slot").asText().equals("MORNING"));
+        // Both rides of a day
+        JsonNode b = body(as(null, get("/api/public/ride/" + token + "?day=2026-11-04&rides=b"), ""));
+        assertEquals(2, b.get("shared").size());
+        // Today's morning has closed (2:30 PM)
+        JsonNode c = body(as(null, get("/api/public/ride/" + token + "?day=2026-11-02&rides=m"), ""));
+        assertEquals("CLOSED", c.get("shared").get(0).get("state").asText());
+        // A day the driver never shared or planned, typed into the link: not offered, and can't be asked for
+        JsonNode d = body(as(null, get("/api/public/ride/" + token + "?day=2026-11-10&rides=m"), ""));
+        assertEquals("NOT_PLANNED", d.get("shared").get(0).get("state").asText());
+        ask("Meera", "9961044556", "c1", ride("2026-11-10", "MORNING")).andExpect(jsonPath("$[0].outcome").value("NOT_OPEN"));
+        assertEquals(0, requests().size());
+        // A damaged date in the link is ignored
+        as(null, get("/api/public/ride/" + token + "?day=banana&rides=m"), "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.shared", hasSize(0)));
+        // Past day
+        JsonNode e = body(as(null, get("/api/public/ride/" + token + "?day=2026-10-30&rides=e"), ""));
+        assertEquals("CLOSED", e.get("shared").get(0).get("state").asText());
+        // Sharing: only today to 14 days ahead; sharing twice is fine
+        as(user, post("/api/seat-requests/shared"), "{\"date\":\"2026-11-01\",\"slots\":[\"MORNING\"]}").andExpect(status().isBadRequest());
+        as(user, post("/api/seat-requests/shared"), "{\"date\":\"2026-11-16\",\"slots\":[\"MORNING\"]}").andExpect(status().isBadRequest());
+        as(user, post("/api/seat-requests/shared"), "{\"date\":\"2026-11-15\",\"slots\":[]}").andExpect(status().isBadRequest());
+        share("2026-11-15", "MORNING", "MORNING");
+        share("2026-11-15", "MORNING");
+        as(null, post("/api/seat-requests/shared"), "{\"date\":\"2026-11-15\",\"slots\":[\"MORNING\"]}").andExpect(status().isUnauthorized());
+        ask("Meera", "9961044556", "c1", ride("2026-11-15", "MORNING")).andExpect(jsonPath("$[0].outcome").value("SENT"));
     }
 
     @Test

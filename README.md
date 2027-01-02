@@ -189,9 +189,10 @@ Share Live Location). Send to each rider's WhatsApp, or post once in the carpool
 
 Riders ask for a seat through your link, with no app or account, and you add them with one tap.
 
-- **Your link:** account menu → 🙋 Seat request link. Turn requests on or off, copy or share the link, choose how far ahead riders can ask (3, 7 or 14 days) and the seats in your car. **Make a new link** stops the old one at once.
-- **Share seats (optional):** tick **🙋 Add my seat request link** to put "Ask for a seat" and the link at the end of the message. The tick is remembered on your phone.
-- **Rider's page** (`/ride/<code>`): name, WhatsApp number (required), rides in the coming days shown as seats left, Full or Closed (the same 1 PM / 8 PM cut-offs as yours), and an optional pickup spot. The page never shows other riders' names. On the same phone the rider sees each request as Waiting, Confirmed or Not this time, and can cancel one that's waiting. Once confirmed, your number appears with Call and WhatsApp buttons.
+- **Your link:** account menu → 🙋 Seat request link. Turn requests on or off, copy or share the link, and set the seats in your car. **Make a new link** stops the old one at once.
+- **Share seats (optional):** tick **🙋 Add my seat request link** to put "Ask for a seat" and the link at the end of the message. The link carries the ride being shared (`?day=2027-01-03&rides=m`, `e` or `b`), and sending or copying the message opens that ride for requests. The tick is remembered on your phone.
+- **Only planned rides:** riders can ask only for rides on your calendar or shared with the link, from today to 14 days ahead. A day typed into the link by hand, or any other day, can't be asked for.
+- **Rider's page** (`/ride/<code>`): name, WhatsApp number (required), the shared ride first (already picked), then your other planned rides, with seats left or Full (the same 1 PM / 8 PM cut-offs as yours), and an optional pickup spot. A shared ride that has closed or passed is explained. The page never shows other riders' names. On the same phone the rider sees each request as Waiting, Confirmed or Not this time, and can cancel one that's waiting. Once confirmed, your number appears with Call and WhatsApp buttons.
 - **Your side:** a yellow banner on the Calendar when requests are waiting (checked every minute while the app is open), and 🙋 on the ride. **✓ Add to ride** puts the rider on the ride (creating it if needed) and in People; a full ride asks for a second tap. **✕ Decline** shows "Not this time" to the rider.
 - **WhatsApp confirmation (optional):** with **💬 Send a WhatsApp confirmation when I add someone** ticked, each added rider gets a **Tell … on WhatsApp** button. It opens the chat with the ride, pickup, time and your number ready; you tap Send in WhatsApp.
 - **People matching:** the same number means the same saved person, and their saved name and number are kept. A new number with a saved person's name is saved as a new person, "Name (last 4 digits)", unless you tick "This is my saved …".
@@ -199,10 +200,11 @@ Riders ask for a seat through your link, with no app or account, and you add the
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| GET | `/api/public/ride/{code}?client=` | anyone | Rides that can be asked for, and this phone's requests |
+| GET | `/api/public/ride/{code}?client=&day=&rides=` | anyone | The shared ride, other planned rides, and this phone's requests |
 | POST | `/api/public/ride/{code}/requests` | anyone | Ask for one or more rides |
 | DELETE | `/api/public/ride/{code}/requests/{id}?client=` | anyone | Cancel your own waiting request |
 | GET | `/api/seat-requests` · `/count` | driver | Waiting and recently answered requests |
 | POST | `/api/seat-requests/{id}/accept?force=&same=` · `/decline` | driver | Add to the ride, or decline |
 | GET · PUT | `/api/seat-requests/link` | driver | The link and its settings |
 | POST | `/api/seat-requests/link/new` | driver | Make a new link |
+| POST | `/api/seat-requests/shared` | driver | Open a ride for requests: `{ "date", "slots": ["MORNING"] }` |

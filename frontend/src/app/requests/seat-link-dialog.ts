@@ -34,12 +34,10 @@ import { RequestLink, SeatRequestsService, requestUrl } from './seat-requests.se
         </div>
 
         <div class="lbl">Riders can ask for</div>
-        <div class="chips" role="radiogroup" aria-label="Days ahead">
-          @for (d of days; track d) {
-            <button type="button" role="radio" [attr.aria-checked]="l.daysAhead === d" [class.on]="l.daysAhead === d" (click)="save({ daysAhead: d })">
-              {{ d }} days
-            </button>
-          }
+        <div class="can">
+          ✓ The ride you shared the link for (Share seats)<br />
+          ✓ Other rides on your calendar, or shared, in the next 14 days<br />
+          ✕ Days you haven't planned
         </div>
 
         <div class="lbl">Seats in your car (for riders)</div>
@@ -69,7 +67,6 @@ export class SeatLinkDialog implements OnInit {
   protected readonly copied = signal(false);
   protected readonly renewAsk = signal(false);
   protected readonly renewed = signal(false);
-  protected readonly days = [3, 7, 14];
   protected readonly seatChoices = [1, 2, 3, 4, 5, 6];
 
   ngOnInit(): void {

@@ -53,7 +53,8 @@ public class SeatRequestService {
     /** One of the rider's own requests. contact is the driver's number, only once confirmed. */
     public record MyRequest(Long id, LocalDate date, TripSlot slot, String status, String pickup, String contact) {}
 
-    public record PublicInfo(String driver, int daysAhead, List<RideOption> rides, List<MyRequest> mine) {}
+    /** shared: the ride(s) from the link; rides: other planned rides that are still open. */
+    public record PublicInfo(String driver, List<RideOption> shared, List<RideOption> rides, List<MyRequest> mine) {}
 
     public record SubmitRide(@NotNull LocalDate date, @NotNull TripSlot slot) {}
 
@@ -90,9 +91,12 @@ public class SeatRequestService {
     private final RiderRepository riders;
     private final AppUserRepository users;
     private final SlotRules rules;
+    private final SharedRideRepository sharedRides;
 
     public SeatRequestService(RequestLinkRepository links, SeatRequestRepository requests, TripRepository trips,
-                              TripService tripService, RiderRepository riders, AppUserRepository users, SlotRules rules) {
+                              TripService tripService, RiderRepository riders, AppUserRepository users, SlotRules rules,
+                              SharedRideRepository sharedRides) {
+        this.sharedRides = sharedRides;
         this.links = links;
         this.requests = requests;
         this.trips = trips;
@@ -136,21 +140,38 @@ public class SeatRequestService {
 
     // ---------- The rider's page (no account) ----------
 
+    /** How far ahead riders can see and ask for planned rides: today and the next 13 days. */
+    static final int HORIZON_DAYS = 14;
+
+    /**
+     * The rider's page. {@code day} and {@code rides} come from a Share seats link ("m", "e" or "b"):
+     * that ride is shown first. Riders can ask only for planned rides: ones on the driver's calendar,
+     * or shared with the request link.
+     */
     @Transactional(readOnly = true)
-    public PublicInfo info(String token, String clientId) {
+    public PublicInfo info(String token, String clientId, LocalDate day, String rides) {
         RequestLink link = activeLink(token);
-        AppUser owner = owner(link.getOwnerId());
+        Long ownerId = link.getOwnerId();
+        AppUser owner = owner(ownerId);
         LocalDate today = rules.today();
-        List<RideOption> options = new ArrayList<>();
-        for (int i = 0; i < link.getDaysAhead(); i++) {
+        Set<String> planned = planned(ownerId, today);
+        List<RideOption> shared = new ArrayList<>();
+        Set<String> sharedKeys = new LinkedHashSet<>();
+        if (day != null) {
+            for (TripSlot s : slotsOf(rides)) {
+                sharedKeys.add(day + s.name());
+                if (day.isBefore(today) || !rules.isOpen(day, s)) shared.add(new RideOption(day, s, "CLOSED", 0));
+                else if (!planned.contains(day + s.name())) shared.add(new RideOption(day, s, "NOT_PLANNED", 0));
+                else shared.add(option(link, day, s));
+            }
+        }
+        List<RideOption> others = new ArrayList<>();
+        for (int i = 0; i < HORIZON_DAYS; i++) {
             LocalDate d = today.plusDays(i);
             for (TripSlot s : TripSlot.values()) {
-                if (!rules.isOpen(d, s)) {
-                    options.add(new RideOption(d, s, "CLOSED", 0));
-                    continue;
-                }
-                int left = seatsLeft(link, trip(link.getOwnerId(), d, s).orElse(null));
-                options.add(new RideOption(d, s, left > 0 ? "OPEN" : "FULL", left));
+                String key = d + s.name();
+                if (sharedKeys.contains(key) || !planned.contains(key) || !rules.isOpen(d, s)) continue;
+                others.add(option(link, d, s));
             }
         }
         List<MyRequest> mine = List.of();
@@ -165,7 +186,46 @@ public class SeatRequestService {
                                 showContact ? owner.getMobile() : null);
                     }).toList();
         }
-        return new PublicInfo(owner.getUsername(), link.getDaysAhead(), options, mine);
+        return new PublicInfo(owner.getUsername(), shared, others, mine);
+    }
+
+    private RideOption option(RequestLink link, LocalDate d, TripSlot s) {
+        int left = seatsLeft(link, trip(link.getOwnerId(), d, s).orElse(null));
+        return new RideOption(d, s, left > 0 ? "OPEN" : "FULL", left);
+    }
+
+    /** "m" morning, "e" evening, anything else both. */
+    private static List<TripSlot> slotsOf(String rides) {
+        if ("m".equals(rides)) return List.of(TripSlot.MORNING);
+        if ("e".equals(rides)) return List.of(TripSlot.EVENING);
+        return List.of(TripSlot.MORNING, TripSlot.EVENING);
+    }
+
+    /** Rides from today within the horizon that are on the calendar or were shared: "2027-01-03MORNING". */
+    private Set<String> planned(Long ownerId, LocalDate today) {
+        LocalDate last = today.plusDays(HORIZON_DAYS - 1L);
+        Set<String> out = new java.util.HashSet<>();
+        trips.findByOwnerIdAndDateBetween(ownerId, today, last).forEach(t -> out.add(t.getDate() + t.getSlot().name()));
+        sharedRides.findByOwnerIdAndDateBetween(ownerId, today, last).forEach(r -> out.add(r.getDate() + r.getSlot().name()));
+        return out;
+    }
+
+    /** Share seats with the request link: these rides can now be asked for. Today or later, within the horizon. */
+    @Transactional
+    public void share(Long ownerId, LocalDate date, List<TripSlot> slots) {
+        LocalDate today = rules.today();
+        if (date.isBefore(today) || date.isAfter(today.plusDays(HORIZON_DAYS - 1L))) {
+            throw bad("Only rides from today to " + HORIZON_DAYS + " days ahead can be shared for requests");
+        }
+        for (TripSlot s : new LinkedHashSet<>(slots)) {
+            if (!sharedRides.existsByOwnerIdAndDateAndSlot(ownerId, date, s)) {
+                try {
+                    sharedRides.saveAndFlush(new SharedRide(ownerId, date, s));
+                } catch (org.springframework.dao.DataIntegrityViolationException raced) {
+                    // shared twice at the same moment: already saved
+                }
+            }
+        }
     }
 
     @Transactional
@@ -184,22 +244,24 @@ public class SeatRequestService {
         long waiting = requests.findByOwnerIdAndStatus(ownerId, Status.PENDING).stream()
                 .filter(r -> rules.isOpen(r.getDate(), r.getSlot())).count();
         LocalDate today = rules.today();
-        LocalDate last = today.plusDays(link.getDaysAhead() - 1L);
+        LocalDate last = today.plusDays(HORIZON_DAYS - 1L);
+        Set<String> planned = planned(ownerId, today);
         Set<String> seen = new LinkedHashSet<>();
         List<SubmitResult> out = new ArrayList<>();
         for (SubmitRide ride : req.rides()) {
             if (!seen.add(ride.date() + ride.slot().name())) continue;
             out.add(new SubmitResult(ride.date(), ride.slot(),
-                    submitOne(link, ride, name, phone, pickup, req.clientId().trim(), today, last, waiting)));
+                    submitOne(link, ride, name, phone, pickup, req.clientId().trim(), today, last, waiting, planned)));
             if ("SENT".equals(out.get(out.size() - 1).outcome())) waiting++;
         }
         return out;
     }
 
     private String submitOne(RequestLink link, SubmitRide ride, String name, String phone, String pickup,
-                             String clientId, LocalDate today, LocalDate last, long waiting) {
+                             String clientId, LocalDate today, LocalDate last, long waiting, Set<String> planned) {
         if (ride.date().isBefore(today) || ride.date().isAfter(last)) return "NOT_OPEN";
         if (!rules.isOpen(ride.date(), ride.slot())) return "CLOSED";
+        if (!planned.contains(ride.date() + ride.slot().name())) return "NOT_OPEN";
         Long ownerId = link.getOwnerId();
         Optional<Trip> trip = trip(ownerId, ride.date(), ride.slot());
         if (trip.isPresent() && onTrip(trip.get(), name, phone)) return "ALREADY_ON";

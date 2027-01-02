@@ -36,9 +36,17 @@ public class PublicRequestController {
 
     @GetMapping
     public ResponseEntity<PublicInfo> info(@PathVariable String token, @RequestParam(required = false) String client,
+                                           @RequestParam(required = false) String day,
+                                           @RequestParam(required = false) String rides,
                                            HttpServletRequest http) {
         limit("view:" + ip(http), 120);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.info(token, client));
+        java.time.LocalDate d = null;
+        try {
+            if (day != null && !day.isBlank()) d = java.time.LocalDate.parse(day.trim());
+        } catch (java.time.format.DateTimeParseException ignored) {
+            // a damaged link: show the planned rides only
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.info(token, client, d, rides));
     }
 
     @PostMapping("/requests")

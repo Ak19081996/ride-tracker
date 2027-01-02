@@ -333,3 +333,12 @@
   opacity: 0.45;
   cursor: default;
 }
+.can {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.7;
+}

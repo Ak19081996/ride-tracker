@@ -6,6 +6,8 @@ import com.ridetracker.request.SeatRequestService.LinkUpdate;
 import com.ridetracker.request.SeatRequestService.LinkView;
 import com.ridetracker.request.SeatRequestService.OwnerRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import com.ridetracker.trip.TripSlot;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -56,6 +58,18 @@ public class SeatRequestController {
     @PostMapping("/{id}/decline")
     public OwnerRequest decline(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return service.decline(CurrentUser.id(jwt), id);
+    }
+
+    /** Share seats sent the request link for these rides: riders can now ask for them. */
+    public record ShareRequest(@jakarta.validation.constraints.NotNull java.time.LocalDate date,
+                               @jakarta.validation.constraints.NotNull
+                               @jakarta.validation.constraints.Size(min = 1, max = 2)
+                               List<@NotNull TripSlot> slots) {}
+
+    @PostMapping("/shared")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+    public void shared(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ShareRequest req) {
+        service.share(CurrentUser.id(jwt), req.date(), req.slots());
     }
 
     @GetMapping("/link")
