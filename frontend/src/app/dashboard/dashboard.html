@@ -15,16 +15,16 @@
   }
   @if (showLogout) {
     <section class="money" aria-label="This month">
-      <div class="mcard received">
+      <button type="button" class="mcard received tapcard" [disabled]="!money()" (click)="moneyOpen.set('received')" [attr.aria-label]="'Received in ' + monthName() + ': see who paid'">
         <small>{{ monthName() }}</small>
-        <strong>{{ money() ? rupees(money()!.received) : '…' }}</strong>
-        <span>received</span>
-      </div>
-      <div class="mcard collect">
+        <strong>{{ money() ? rupees(money()!.received) : '…' }} <em>›</em></strong>
+        <span>received{{ money() ? ' · ' + money()!.paidRides + (money()!.paidRides === 1 ? ' ride' : ' rides') : '' }}</span>
+      </button>
+      <button type="button" class="mcard collect tapcard" [disabled]="!money()" (click)="moneyOpen.set('due')" [attr.aria-label]="'To collect in ' + monthName() + ': see who needs to pay'">
         <small>To collect · {{ monthName() }}</small>
-        <strong>{{ money() ? money()!.dueRides + (money()!.dueRides === 1 ? ' ride' : ' rides') : '…' }}</strong>
-        <span>{{ money()?.dueNames?.length ? money()!.dueNames.join(', ') : money() && !money()!.anyRides ? 'no rides yet' : 'all paid 🎉' }}</span>
-      </div>
+        <strong>{{ money() ? money()!.dueRides + (money()!.dueRides === 1 ? ' ride' : ' rides') : '…' }} <em>›</em></strong>
+        <span>{{ !money() ? '' : money()!.dueRides ? money()!.due.length + (money()!.due.length === 1 ? ' person' : ' people') : money()!.anyRides ? 'all paid 🎉' : 'no rides yet' }}</span>
+      </button>
       <button class="mcard add" type="button" (click)="addTrip()"><b>＋</b>Add trip</button>
     </section>
   } @else {
@@ -135,6 +135,10 @@
 
   <p class="hint">Press and hold a ride to drag it to another day.</p>
 </main>
+
+@if (moneyOpen(); as mode) {
+  <app-money-details [mode]="mode" [month]="monthName()" [paid]="money()?.paid ?? []" [due]="money()?.due ?? []" (closed)="moneyOpen.set(null)" />
+}
 
 @if (requestsOpen()) {
   <app-seat-requests (closed)="closeRequests()" (changed)="reload()" />

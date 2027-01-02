@@ -514,3 +514,18 @@
   text-align: left;
   font-size: 13px;
 }
+
+.tapcard {
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tapcard:disabled {
+  cursor: default;
+}
+.tapcard em {
+  font-style: normal;
+  font-size: 18px;
+  opacity: 0.8;
+}

@@ -28,6 +28,7 @@ import { MessageRidersDialog } from './message-riders';
 import { RiderRef } from '../core/models';
 import { ACT_AS } from '../core/act-as';
 import { closedLabel, closedMessage, slotOpen } from '../core/slots';
+import { DueGroup, MoneyDetailsDialog, PaidGroup } from './money-details';
 import { SeatRequestsDialog } from '../requests/seat-requests-dialog';
 import { SeatRequestsService, waiting } from '../requests/seat-requests.service';
 import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
@@ -35,7 +36,7 @@ import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } fro
 
 @Component({
   selector: 'app-dashboard',
-  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog, MessageRidersDialog, SeatRequestsDialog],
+  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog, MessageRidersDialog, SeatRequestsDialog, MoneyDetailsDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -59,7 +60,17 @@ export class DashboardPage {
   /** The day shown under the calendar: Morning and Evening for one date (today to start with). */
   protected readonly dayOpen = signal<string | null>(toIsoDate(new Date()));
   /** Money at a glance: received this month (from the Tracker) and rides still to collect. */
-  protected readonly money = signal<{ received: number; dueRides: number; dueNames: string[]; anyRides?: boolean } | null>(null);
+  protected readonly money = signal<{
+    received: number;
+    dueRides: number;
+    dueNames: string[];
+    anyRides?: boolean;
+    paidRides: number;
+    paid: PaidGroup[];
+    due: DueGroup[];
+  } | null>(null);
+  /** Tap a money card: who paid, or who still needs to pay, for the month on screen. */
+  protected readonly moneyOpen = signal<'received' | 'due' | null>(null);
   /** The "Share seats" popup for one day. */
   protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, RiderLetter[]> } | null>(
     null,
@@ -182,18 +193,36 @@ export class DashboardPage {
         if (this.viewMonth() !== monthStart) return; // the month changed meanwhile
         const now = new Date();
         const names = new Map<string, string>();
+        const due = new Map<string, DueGroup>();
         let dueRides = 0;
-        for (const trip of trips)
+        const sorted = [...trips].sort((a, b) => a.date.localeCompare(b.date) || (a.slot === 'MORNING' ? -1 : 1));
+        for (const trip of sorted)
           for (const r of trip.riders)
             if (payState(trip, r, now) === 'due') {
               dueRides++;
-              names.set(r.name.trim().toLowerCase(), r.name.trim());
+              const key = r.name.trim().toLowerCase();
+              names.set(key, r.name.trim());
+              const g = due.get(key) ?? { name: r.name.trim(), phone: null, rides: [] };
+              g.rides.push({ date: trip.date, slot: trip.slot });
+              if (r.phone) g.phone = r.phone;
+              due.set(key, g);
             }
+        const paid = new Map<string, PaidGroup>();
+        for (const p of [...pays].sort((a, b) => a.date.localeCompare(b.date) || (a.slot === 'MORNING' ? -1 : 1))) {
+          const key = p.name.trim().toLowerCase();
+          const g = paid.get(key) ?? { name: p.name.trim(), total: 0, items: [] };
+          g.total += Number(p.amount);
+          g.items.push({ date: p.date, slot: p.slot, amount: Number(p.amount), receivedOn: p.receivedOn });
+          paid.set(key, g);
+        }
         this.money.set({
           received: pays.reduce((sum, p) => sum + Number(p.amount), 0),
           dueRides,
           dueNames: [...names.values()],
           anyRides: trips.some((t) => t.riders.length > 0),
+          paidRides: pays.length,
+          paid: [...paid.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
+          due: [...due.values()].sort((a, b) => b.rides.length - a.rides.length || a.name.localeCompare(b.name)),
         });
       },
       error: () => {},

@@ -70,10 +70,12 @@ export function reminderText(opts: {
   const a = opts.amount;
   const list =
     a.mode === 'EACH'
-      ? opts.rides.map((r, i) => `• ${rideLabel(r)}: ₹${formatAmount(a.amounts[i] ?? 0)}`)
+      ? opts.rides.map((r, i) => `• ${rideLabel(r)}: ₹${Number.isFinite(a.amounts[i]) ? formatAmount(a.amounts[i]) : '…'}`)
       : dayLines(opts.rides).map((l) => `• ${l}`);
-  const amountLine =
-    a.mode === 'TOTAL'
+  const ok = reminderTotal(opts.rides, opts.amount) !== null;
+  const amountLine = !ok
+    ? 'Amount: ₹… (enter the amount above)'
+    : a.mode === 'TOTAL'
       ? `Amount: ₹${formatAmount(total)}`
       : a.mode === 'SAME'
         ? `Amount: ${n} ${n === 1 ? 'ride' : 'rides'} × ₹${formatAmount(a.rate)} = ₹${formatAmount(total)}`

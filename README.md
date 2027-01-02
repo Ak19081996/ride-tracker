@@ -208,3 +208,10 @@ Riders ask for a seat through your link, with no app or account, and you add the
 | GET · PUT | `/api/seat-requests/link` | driver | The link and its settings |
 | POST | `/api/seat-requests/link/new` | driver | Make a new link |
 | POST | `/api/seat-requests/shared` | driver | Open a ride for requests: `{ "date", "slots": ["MORNING"] }` |
+
+## Money cards: who paid and who needs to pay
+
+The two money cards on the Calendar follow the month on screen and can be tapped. The To collect card shows only totals (rides and people), no names.
+
+- **Received:** each person with the rides they paid for (date, morning or evening), the amount and the date it was received. It counts by ride date, so a December ride paid in January is under December. Quick Ride riders aren't listed.
+- **To collect:** each person with their unpaid rides that have already happened (long lists fold after 3), and for each person **💬 Remind to pay** (the same reminder as on People), **▦ Send QR**, and a green WhatsApp chat button. Someone with no saved number gets a hint to add it in People.
