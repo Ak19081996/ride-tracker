@@ -1,4 +1,6 @@
-import { Component, OnInit, computed, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { SHARE_LINK_KEY, SeatRequestsService, requestUrl } from '../requests/seat-requests.service';
 import { TripSlot } from '../core/models';
 import { RiderLetter } from '../core/month-event';
 
@@ -44,6 +46,15 @@ export class ShareSeatsDialog implements OnInit {
   readonly closed = output<void>();
 
   protected readonly group = CARPOOL_GROUP;
+  /** Seat requests exist only with the Java backend (not on claude.ai). */
+  protected readonly canRequest = environment.mode === 'server';
+  private readonly requests = inject(SeatRequestsService);
+  protected readonly requestLink = this.requests.link;
+  /** Optional: add "Ask for a seat" with your request link to the message. Remembered on this phone. */
+  protected readonly withLink = signal(this.canRequest && localStorage.getItem(SHARE_LINK_KEY) === 'on');
+  /** Seats in the car: from your seat request link settings, else 3. */
+  private readonly carSeats = signal(CAR_SEATS);
+  private seatsTouched = false;
   protected readonly choice = signal<Choice>('MORNING');
   protected readonly legs = signal<Record<TripSlot, Leg>>({
     MORNING: this.leg('MORNING'),
@@ -75,6 +86,8 @@ export class ShareSeatsDialog implements OnInit {
       const slot = this.choice() as TripSlot;
       lines.push(...block(slot, slot === 'MORNING' ? '🌅 Morning ride' : '🌙 Evening ride'));
     }
+    const link = this.requestLink();
+    if (this.withLink() && link?.enabled) lines.push('', '🙋 Ask for a seat:', requestUrl(link.token));
     return lines.join('\n');
   });
 
@@ -85,11 +98,30 @@ export class ShareSeatsDialog implements OnInit {
 
   ngOnInit(): void {
     this.choice.set(this.slot());
+    this.fillSeats();
+    if (this.canRequest) {
+      this.requests.loadLink().subscribe({
+        next: (l) => {
+          this.carSeats.set(l.seats);
+          if (!this.seatsTouched) this.fillSeats();
+        },
+        error: () => {},
+      });
+    }
+  }
+
+  private fillSeats(): void {
     const t = this.taken();
+    const seats = this.carSeats();
     this.legs.update((l) => ({
-      MORNING: { ...l.MORNING, seats: Math.max(0, CAR_SEATS - t.MORNING.length) },
-      EVENING: { ...l.EVENING, seats: Math.max(0, CAR_SEATS - t.EVENING.length) },
+      MORNING: { ...l.MORNING, seats: Math.max(0, seats - t.MORNING.length) },
+      EVENING: { ...l.EVENING, seats: Math.max(0, seats - t.EVENING.length) },
     }));
+  }
+
+  protected setWithLink(on: boolean): void {
+    this.withLink.set(on);
+    localStorage.setItem(SHARE_LINK_KEY, on ? 'on' : 'off');
   }
 
   protected title(slot: TripSlot): string {
@@ -99,7 +131,8 @@ export class ShareSeatsDialog implements OnInit {
 
   protected seatsHint(slot: TripSlot): string {
     const n = this.taken()[slot].length;
-    return `${n} · ${CAR_SEATS} − ${n} = ${Math.max(0, CAR_SEATS - n)} seats`;
+    const seats = this.carSeats();
+    return `${n} · ${seats} − ${n} = ${Math.max(0, seats - n)} seats`;
   }
 
   /** Group link mode: copy the message first so it can be pasted in the group. */
@@ -129,6 +162,7 @@ export class ShareSeatsDialog implements OnInit {
   }
 
   protected seats(slot: TripSlot, delta: number): void {
+    this.seatsTouched = true;
     const n = Math.min(7, Math.max(0, this.legs()[slot].seats + delta));
     this.set(slot, 'seats', n);
   }
@@ -175,8 +209,19 @@ export class ShareSeatsDialog implements OnInit {
   }
 }
 
+/** The leaving time saved in Share seats for a ride ("08:00"), or the usual one. */
+export function leavingTime(slot: TripSlot): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')[slot]?.time;
+    if (typeof saved === 'string' && /^\d{2}:\d{2}$/.test(saved)) return saved;
+  } catch {
+    /* ignore */
+  }
+  return DEFAULTS[slot].time;
+}
+
 /** "Mon, 21 Dec" */
-function dayLabel(iso: string): string {
+export function dayLabel(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 }

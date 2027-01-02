@@ -61,6 +61,16 @@
     </div>
   }
 
+  @if (canRequest) {
+    <label class="check req-opt">
+      <input type="checkbox" [checked]="withLink()" (change)="setWithLink($any($event.target).checked)" />
+      <span>🙋 Add my seat request link <small>Riders tap it to ask for a seat, no app needed</small></span>
+    </label>
+    @if (withLink() && requestLink() && !requestLink()!.enabled) {
+      <p class="req-off">Your seat request link is turned off, so it isn't added. Turn it on in the account menu (🙋 Seat request link).</p>
+    }
+  }
+
   <div class="msg-head">
     <span>Message</span>
     <button type="button" class="link" (click)="copy()">{{ copied() ? 'Copied ✓' : 'Copy' }}</button>

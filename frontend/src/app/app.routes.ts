@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./register/register').then((m) => m.RegisterPage),
   },
   {
+    // A rider asking for a seat: no account, open to anyone with the link.
+    path: 'ride/:token',
+    loadComponent: () => import('./requests/ride-request-page').then((m) => m.RideRequestPage),
+  },
+  {
     path: 'admin',
     canActivate: [adminGuard],
     loadComponent: () => import('./admin/admin').then((m) => m.AdminPage),

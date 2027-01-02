@@ -62,11 +62,17 @@ public class AdminController {
     private final PaymentRepository payments;
     private final PasswordEncoder encoder;
     private final com.ridetracker.account.UserQrRepository qrs;
+    private final com.ridetracker.request.SeatRequestRepository seatRequests;
+    private final com.ridetracker.request.RequestLinkRepository requestLinks;
 
     public AdminController(AppUserRepository users, TripRepository trips, RiderRepository riders,
                            PaymentRepository payments, PasswordEncoder encoder,
-                           com.ridetracker.account.UserQrRepository qrs) {
+                           com.ridetracker.account.UserQrRepository qrs,
+                           com.ridetracker.request.SeatRequestRepository seatRequests,
+                           com.ridetracker.request.RequestLinkRepository requestLinks) {
         this.qrs = qrs;
+        this.seatRequests = seatRequests;
+        this.requestLinks = requestLinks;
         this.users = users;
         this.trips = trips;
         this.riders = riders;
@@ -140,6 +146,8 @@ public class AdminController {
         riders.deleteAll(riders.findByOwnerId(id));
         riders.flush();
         qrs.findById(id).ifPresent(qrs::delete);
+        seatRequests.deleteByOwnerId(id);
+        requestLinks.findById(id).ifPresent(requestLinks::delete);
         users.delete(user);
     }
 

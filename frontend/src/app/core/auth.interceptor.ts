@@ -8,6 +8,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const token = auth.token();
   const isLogin = req.url.endsWith('/api/auth/login') || req.url.endsWith('/api/auth/register');
+  // The rider's seat request page needs no login: never send (or expire) a token there.
+  if (req.url.includes('/api/public/')) return next(req);
   const request = token && !isLogin ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
   return next(request).pipe(
     catchError((err: unknown) => {

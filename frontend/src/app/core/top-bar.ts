@@ -1,11 +1,12 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 import { QrDialog } from './qr-dialog';
+import { SeatLinkDialog } from '../requests/seat-link-dialog';
 
 /** White bar at the top of every page: app icon, page name, and the account circle (tap it for Log out). */
 @Component({
   selector: 'app-top-bar',
-  imports: [QrDialog],
+  imports: [QrDialog, SeatLinkDialog],
   template: `
     <header class="bar">
       <img class="app-icon" src="icon.svg" alt="" width="34" height="34" />
@@ -21,11 +22,15 @@ import { QrDialog } from './qr-dialog';
       <div class="menu" role="menu">
         <div class="name">Logged in as <b>{{ auth.username() }}</b></div>
         <button type="button" role="menuitem" class="qr" (click)="open.set(false); qrOpen.set(true)">▦ My UPI QR</button>
+        <button type="button" role="menuitem" class="qr" (click)="open.set(false); linkOpen.set(true)">🙋 Seat request link</button>
         <button type="button" role="menuitem" class="out" (click)="auth.logout()">Log out</button>
       </div>
     }
     @if (qrOpen()) {
       <app-qr-dialog (closed)="qrOpen.set(false)" />
+    }
+    @if (linkOpen()) {
+      <app-seat-link (closed)="linkOpen.set(false)" />
     }
   `,
   styles: `
@@ -123,6 +128,7 @@ export class TopBar {
   readonly account = input(true);
   protected readonly open = signal(false);
   protected readonly qrOpen = signal(false);
+  protected readonly linkOpen = signal(false);
 
   protected initials(): string {
     const parts = (this.auth.username() ?? '').trim().split(/\s+/).filter(Boolean);

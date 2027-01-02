@@ -6,6 +6,13 @@
 }
 
 <main class="page">
+  @if (waitingRequests().length) {
+    <button type="button" class="req-banner" (click)="requestsOpen.set(true)">
+      <span class="cnt">{{ waitingRequests().length }}</span>
+      <span class="txt">🙋 {{ waitingRequests().length === 1 ? 'Seat request waiting' : 'Seat requests waiting' }}</span>
+      <span class="go">View ›</span>
+    </button>
+  }
   @if (showLogout) {
     <section class="money" aria-label="This month">
       <div class="mcard received">
@@ -50,7 +57,11 @@
         @if (d[slot]; as trip) {
           <article class="slot-card" [class.evening]="slot === 'EVENING'">
             <div class="slot-head">
-              <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }} <small>· {{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</small></span>
+              <span>{{ slotInfo[slot].icon }} {{ slotInfo[slot].label }} <small>· {{ tripCount(trip) }} {{ tripCount(trip) === 1 ? 'rider' : 'riders' }}</small>
+                @if (requestsFor(d.date, slot); as n) {
+                  <button type="button" class="req-chip" (click)="requestsOpen.set(true)">🙋 {{ n }} {{ n === 1 ? 'request' : 'requests' }}</button>
+                }
+              </span>
               @if (open(d.date, slot)) {
                 <button type="button" class="edit-btn" (click)="editSlot(d.date, slot, trip)">✎ Edit</button>
               } @else {
@@ -98,6 +109,9 @@
               <button type="button" class="share-btn" (click)="openShare(d.date, slot)">📢 Share seats</button>
             }
           </div>
+          @if (requestsFor(d.date, slot); as n) {
+            <button type="button" class="req-chip solo" (click)="requestsOpen.set(true)">🙋 {{ n }} seat {{ n === 1 ? 'request' : 'requests' }} for this {{ slot === 'MORNING' ? 'morning' : 'evening' }} ›</button>
+          }
         } @else {
           <div class="slot-off">
             <div class="slot-head">
@@ -121,6 +135,10 @@
 
   <p class="hint">Press and hold a ride to drag it to another day.</p>
 </main>
+
+@if (requestsOpen()) {
+  <app-seat-requests (closed)="closeRequests()" (changed)="reload()" />
+}
 
 @if (share(); as sh) {
   <app-share-seats [date]="sh.date" [slot]="sh.slot" [taken]="sh.taken" (closed)="share.set(null)" />

@@ -1,6 +1,6 @@
 import { forkJoin } from 'rxjs';
 import { TopBar } from '../core/top-bar';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
 import {
   CalendarOptions,
@@ -28,12 +28,14 @@ import { MessageRidersDialog } from './message-riders';
 import { RiderRef } from '../core/models';
 import { ACT_AS } from '../core/act-as';
 import { closedLabel, closedMessage, slotOpen } from '../core/slots';
+import { SeatRequestsDialog } from '../requests/seat-requests-dialog';
+import { SeatRequestsService, waiting } from '../requests/seat-requests.service';
 import { RiderLetter, SLOT_TIMES, escapeHtml, monthEventHtml, riderLetters } from '../core/month-event';
 
 
 @Component({
   selector: 'app-dashboard',
-  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog, MessageRidersDialog],
+  imports: [TopBar, FullCalendarModule, TripDialog, NavTabs, ShareSeatsDialog, MarkPaidDialog, MessageRidersDialog, SeatRequestsDialog],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -70,6 +72,22 @@ export class DashboardPage {
   protected readonly markPaid = signal<{ name: string; rides: PayRide[] } | null>(null);
   protected readonly slots: TripSlot[] = ['MORNING', 'EVENING'];
 
+  /** Seat requests from riders (your own account only, not in Act as user or on claude.ai). */
+  private readonly seatRequests = inject(SeatRequestsService);
+  protected readonly requestsOpen = signal(false);
+  protected readonly waitingRequests = computed(() => (this.showLogout ? waiting(this.seatRequests.list()) : []));
+  protected requestsFor(date: string, slot: TripSlot): number {
+    return this.waitingRequests().filter((r) => r.date === date && r.slot === slot).length;
+  }
+  private loadRequests(): void {
+    if (!this.showLogout) return;
+    this.seatRequests.load().subscribe({ error: () => {} });
+  }
+  protected closeRequests(): void {
+    this.requestsOpen.set(false);
+    this.loadRequests();
+  }
+
   /** Seats can be shared for today and later days only. */
   /** The "Message riders" popup for one ride. */
   protected readonly message = signal<{ date: string; slot: TripSlot; riders: RiderRef[]; quickRide: number } | null>(null);
@@ -93,6 +111,19 @@ export class DashboardPage {
   });
 
   constructor() {
+    // Seat requests: now, every minute while the app is open, and when you come back to it.
+    if (this.showLogout) {
+      this.loadRequests();
+      const timer = setInterval(() => {
+        if (document.visibilityState === 'visible' && !this.requestsOpen()) this.loadRequests();
+      }, 60_000);
+      const onShow = () => document.visibilityState === 'visible' && !this.requestsOpen() && this.loadRequests();
+      document.addEventListener('visibilitychange', onShow);
+      inject(DestroyRef).onDestroy(() => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onShow);
+      });
+    }
     // Ring the chosen day in the calendar (the calendar redraws its cells, so re-apply after every load).
     effect(() => {
       const date = this.dayOpen();

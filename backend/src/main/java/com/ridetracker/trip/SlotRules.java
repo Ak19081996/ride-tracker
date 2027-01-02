@@ -36,6 +36,11 @@ public class SlotRules {
         this.clock = clock;
     }
 
+    /** Today in India. */
+    public LocalDate today() {
+        return LocalDate.now(clock);
+    }
+
     public boolean isOpen(LocalDate date, TripSlot slot) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate today = now.toLocalDate();

@@ -456,3 +456,61 @@
   font-size: 12.5px;
   text-align: right;
 }
+
+/* Seat requests */
+.req-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border: 2px solid #fbbf24;
+  border-radius: 16px;
+  background: #fffbeb;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.req-banner .cnt {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 14px;
+}
+.req-banner .txt {
+  flex: 1;
+}
+.req-banner .go {
+  color: var(--brand);
+}
+.req-chip {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.req-chip.solo {
+  display: block;
+  width: 100%;
+  margin: -2px 0 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 13px;
+}

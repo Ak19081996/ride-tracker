@@ -184,3 +184,25 @@ Under each ride today or later: **💬 Message riders**. Pick a ready message (m
 type your own (⭐ save it as a quick message for next time), add **📌 where I am now** (a Google Maps link),
 or **📍 share live location** (opens the chat; you start live location in WhatsApp: + → Location →
 Share Live Location). Send to each rider's WhatsApp, or post once in the carpool group.
+
+## Seat requests
+
+Riders ask for a seat through your link, with no app or account, and you add them with one tap.
+
+- **Your link:** account menu → 🙋 Seat request link. Turn requests on or off, copy or share the link, choose how far ahead riders can ask (3, 7 or 14 days) and the seats in your car. **Make a new link** stops the old one at once.
+- **Share seats (optional):** tick **🙋 Add my seat request link** to put "Ask for a seat" and the link at the end of the message. The tick is remembered on your phone.
+- **Rider's page** (`/ride/<code>`): name, WhatsApp number (required), rides in the coming days shown as seats left, Full or Closed (the same 1 PM / 8 PM cut-offs as yours), and an optional pickup spot. The page never shows other riders' names. On the same phone the rider sees each request as Waiting, Confirmed or Not this time, and can cancel one that's waiting. Once confirmed, your number appears with Call and WhatsApp buttons.
+- **Your side:** a yellow banner on the Calendar when requests are waiting (checked every minute while the app is open), and 🙋 on the ride. **✓ Add to ride** puts the rider on the ride (creating it if needed) and in People; a full ride asks for a second tap. **✕ Decline** shows "Not this time" to the rider.
+- **WhatsApp confirmation (optional):** with **💬 Send a WhatsApp confirmation when I add someone** ticked, each added rider gets a **Tell … on WhatsApp** button. It opens the chat with the ride, pickup, time and your number ready; you tap Send in WhatsApp.
+- **People matching:** the same number means the same saved person, and their saved name and number are kept. A new number with a saved person's name is saved as a new person, "Name (last 4 digits)", unless you tick "This is my saved …".
+- **Protection:** a random 22-character link code; 20 requests an hour from one network and 60 an hour per link; at most 40 waiting requests; a hidden field that catches spam bots. Seat requests are not in the claude.ai build.
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| GET | `/api/public/ride/{code}?client=` | anyone | Rides that can be asked for, and this phone's requests |
+| POST | `/api/public/ride/{code}/requests` | anyone | Ask for one or more rides |
+| DELETE | `/api/public/ride/{code}/requests/{id}?client=` | anyone | Cancel your own waiting request |
+| GET | `/api/seat-requests` · `/count` | driver | Waiting and recently answered requests |
+| POST | `/api/seat-requests/{id}/accept?force=&same=` · `/decline` | driver | Add to the ride, or decline |
+| GET · PUT | `/api/seat-requests/link` | driver | The link and its settings |
+| POST | `/api/seat-requests/link/new` | driver | Make a new link |
