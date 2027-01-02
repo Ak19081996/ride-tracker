@@ -1,3 +1,4 @@
+import { forkJoin } from 'rxjs';
 import { TopBar } from '../core/top-bar';
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
@@ -56,7 +57,7 @@ export class DashboardPage {
   /** The day shown under the calendar: Morning and Evening for one date (today to start with). */
   protected readonly dayOpen = signal<string | null>(toIsoDate(new Date()));
   /** Money at a glance: received this month (from the Tracker) and rides still to collect. */
-  protected readonly money = signal<{ received: number; dueRides: number; dueNames: string[] } | null>(null);
+  protected readonly money = signal<{ received: number; dueRides: number; dueNames: string[]; anyRides?: boolean } | null>(null);
   /** The "Share seats" popup for one day. */
   protected readonly share = signal<{ date: string; slot: TripSlot; taken: Record<TripSlot, RiderLetter[]> } | null>(
     null,
@@ -130,33 +131,39 @@ export class DashboardPage {
     return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   }
 
+  /** The month the calendar shows (its first day), for the money cards. */
+  protected readonly viewMonth = signal(toIsoDate(new Date()).slice(0, 8) + '01');
+  protected readonly monthName = computed(() => {
+    const [y, m] = this.viewMonth().split('-').map(Number);
+    const sameYear = y === new Date().getFullYear();
+    return new Date(y, m - 1, 1).toLocaleDateString('en-IN', sameYear ? { month: 'long' } : { month: 'short', year: 'numeric' });
+  });
+
+  /** Money cards for the month on screen: money received for its rides, and its rides still to collect. */
   private loadMoney(): void {
     if (!this.showLogout) return; // the Claude build has no Tracker
-    // Money for rides taken this month, by the ride's date: a December ride paid on 2 January counts for December.
-    const now = new Date();
-    const monthStart = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
-    const monthEnd = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-    this.trips.ridePayments(monthStart, monthEnd).subscribe({
-      next: (list) =>
-        this.money.update((m) => ({
-          dueRides: m?.dueRides ?? 0,
-          dueNames: m?.dueNames ?? [],
-          received: list.reduce((sum, p) => sum + Number(p.amount), 0),
-        })),
-      error: () => {},
-    });
-    this.trips.list('2000-01-01', '2100-12-31').subscribe({
-      next: (all) => {
+    const monthStart = this.viewMonth();
+    const [y, m] = monthStart.split('-').map(Number);
+    const monthEnd = toIsoDate(new Date(y, m, 0));
+    // By the ride's date: a December ride paid on 2 January counts for December.
+    forkJoin([this.trips.ridePayments(monthStart, monthEnd), this.trips.list(monthStart, monthEnd)]).subscribe({
+      next: ([pays, trips]) => {
+        if (this.viewMonth() !== monthStart) return; // the month changed meanwhile
         const now = new Date();
         const names = new Map<string, string>();
         let dueRides = 0;
-        for (const trip of all)
+        for (const trip of trips)
           for (const r of trip.riders)
             if (payState(trip, r, now) === 'due') {
               dueRides++;
               names.set(r.name.trim().toLowerCase(), r.name.trim());
             }
-        this.money.update((m) => ({ received: m?.received ?? 0, dueRides, dueNames: [...names.values()] }));
+        this.money.set({
+          received: pays.reduce((sum, p) => sum + Number(p.amount), 0),
+          dueRides,
+          dueNames: [...names.values()],
+          anyRides: trips.some((t) => t.riders.length > 0),
+        });
       },
       error: () => {},
     });
@@ -379,6 +386,11 @@ export class DashboardPage {
   private onDatesSet(arg: DatesSetArg): void {
     // FullCalendar's end date is exclusive.
     this.range = { from: toIsoDate(arg.start), to: toIsoDate(addDays(arg.end, -1)) };
+    const month = toIsoDate(arg.view.currentStart).slice(0, 8) + '01';
+    if (month !== this.viewMonth()) {
+      this.viewMonth.set(month);
+      this.money.set(null);
+    }
     const open = this.dayOpen();
     if (open && (open < this.range.from || open > this.range.to)) {
       const today = toIsoDate(new Date());

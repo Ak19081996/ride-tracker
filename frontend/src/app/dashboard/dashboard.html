@@ -9,14 +9,14 @@
   @if (showLogout) {
     <section class="money" aria-label="This month">
       <div class="mcard received">
-        <small>This month</small>
+        <small>{{ monthName() }}</small>
         <strong>{{ money() ? rupees(money()!.received) : '…' }}</strong>
         <span>received</span>
       </div>
       <div class="mcard collect">
-        <small>To collect</small>
+        <small>To collect · {{ monthName() }}</small>
         <strong>{{ money() ? money()!.dueRides + (money()!.dueRides === 1 ? ' ride' : ' rides') : '…' }}</strong>
-        <span>{{ money()?.dueNames?.length ? money()!.dueNames.join(', ') : 'all paid 🎉' }}</span>
+        <span>{{ money()?.dueNames?.length ? money()!.dueNames.join(', ') : money() && !money()!.anyRides ? 'no rides yet' : 'all paid 🎉' }}</span>
       </div>
       <button class="mcard add" type="button" (click)="addTrip()"><b>＋</b>Add trip</button>
     </section>
